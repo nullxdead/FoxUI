@@ -1,6 +1,7 @@
 {
-  "version": "3.1.0",
+  "version": "3.3.0",
   "history": [
+    "3.3.0  ·  PIN, анимация и звук разблокировки. Встроенный FoxBoot, автоустановка Vesktop с Vencord и новые ярлыки.",
     "3.1.0  ·  Единая клавиатура, фиксированная навигация, свайп для разблокировки, FoxBoot и управление устройствами.",
     "3.0  ·  Предварительная сборка FoxUI для FoxOS Pad."
   ],
@@ -11,31 +12,31 @@
     "foxkeys": "8a3ce82e785bbefc0c94ca46cf32fc29c3d0776fca542877c90ff9e3f8e3f545"
   },
   "files": {
-    "apps/devices.py": "01e7d8a9f63851721faefc5792acfce188199aac36d06cca695a5072219afbb2",
+    "apps/devices.py": "44dc68f854e36d4add89bec5b94348e758116693a8b5b2d18425daa65f2cbc41",
     "apps/native.py": "4498db2e16a6c50c4dbb65bd2d1bcd7bfb8e9de25f7f31182f4c7b036418f0a3",
     "apps/teos.desktop": "1bc5fe6d4f5c1dcf2bbd70905a95bf7bb51b2604889838516af4ba3c6dcb2a09",
-    "compositor/direct.conf": "f764ce5f073ce46581ed332c7bd763dfc5690d34e0e09827fc7599245782051d",
+    "compositor/direct.conf": "44571803286793e5a523667b148f9fa259804349f3cf172fb79feb92e592fb88",
     "framework/control.py": "2acf5e2821669b0345ac7e2aa17636489417ca7f1b196bf854244ff5672a50ee",
     "framework/gesture.py": "e0ac9669dbd16560b95e7f82aae39ab33fd6f07df6f85749228338a1d73ab078",
-    "framework/guard.py": "2ea78ee0bb8f73ac2beb4dd357379a6c9ad5d6449a260d67dfaaa1436d668702",
+    "framework/guard.py": "895cca716b90c45fe24fd6eac4877b806a3bbf654360130962de285827e78a40",
     "framework/keyboard.py": "7483c3d5edd2dad53acc0a30b9b25cef715bda4ad0b54525e48d033095c6ea06",
     "framework/motion.py": "6234f31298b87ca1678cc927dd70460b4f10891929326a839e36f2990602d878",
     "framework/pill.py": "318751b749253b58009776e1409d22dacdb380fde50ed98d32c0cfe021c2fa3b",
     "framework/status.py": "9d5c85170dbca9d71a1d5e0cb327b535499043ce92d2314dee780f1bb8de5534",
     "framework/volume.py": "5430aaa270dd2bcf9caaf808e9d336ffdbb667ecc8ed14b56626ca15d23cdb3e",
     "icons/devices.svg": "019cded3990671c2afd199fedbe41a1a30e82eee1b0dcae02808c4800192300c",
-    "icons/foxboot.svg": "6ff1220ead36edfb766d882fc54b8ef25f6a186cb0eacf99d3d1488e64be8bf0",
+    "icons/foxboot.svg": "387da5c7e1afb4e4fc6997ca7cb3ceab8746ecf0ca8624bbd29cfdf30b933e37",
     "scripts/foxdesk": "33cf9f91e3343bdde6edf27ad8dfe85b82cf6da012e47a0210aea6a6c0fc363d",
     "scripts/foxfield": "e7152a12f6de8f0616d99a6280d99d2edd4260e997b7a5604a5cc5fae48a74ac",
     "scripts/foxguard": "9d1deaf24aa6529901992041fb3a7c219644bc98c2b17cd719490369c7756e0e",
     "scripts/foxkey": "3ff57548f62b00d01d177539d25c5da4f515c814e9e09389aabfe8b40f553087",
     "scripts/foxkeyboard": "17b4936b388d6bcbc3a258810a58df3a3ee05300bcc372fbb9a0dbed58df4790",
-    "scripts/foxlaunch": "0cf95ace24796929474259d9a1801c09b72c59ac5fc8a131637f151a2aec892a",
+    "scripts/foxlaunch": "392f9133ed793fbd5df781cee86d4eb9c52fcaed953fa222f255eb0c0d55bb18",
     "scripts/foxlock": "2f0c0ce9ce9486dad8f0886a9d75c80c7803be4d099b9661315967611dade4b2",
     "scripts/foxpill": "e1f43b9e6398bdc28cd14273953ae997a74be020cf352b3ffdd2c4f23d3356b4",
     "scripts/foxstate": "ab3409e18964034206a788cb2563d142a191340b14fbdc2581ea52d671649530",
     "scripts/foxstatus": "045375085b36f58e04010bf5a952303dc181797cf1bf90cb944dfda9387505d1",
     "scripts/foxwallpapers": "a9381a3bd3c516ee8832613ee16488cbb4ed6ca46efcdd0d6192e48941a089a7",
-    "shell/Main.qml": "d00a4c94a6865825686de348c98d29c05fc5d87ad1f8788b144df6f732c35a51"
+    "shell/Main.qml": "fdc73645343a3c02a2247a184e192a84f9005976624a3b89ad3cd82ede137b42"
   }
 }

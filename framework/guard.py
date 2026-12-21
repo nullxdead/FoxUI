@@ -15,6 +15,7 @@ except BlockingIOError:sys.exit(0)
 owner.seek(0);owner.truncate();owner.write(str(os.getpid()));owner.flush()
 stamp=run/'fox-locked'
 w=Gtk.Window()
+w.connect('delete-event',lambda *_:True)
 L.init_for_window(w)
 L.set_namespace(w,'fox-curtain')
 L.set_layer(w,L.Layer.OVERLAY)
@@ -25,10 +26,21 @@ css=Gtk.CssProvider()
 css.load_from_data(('''window{background-color:#222337;background-image:linear-gradient(rgba(13,14,32,.26),rgba(14,12,30,.62)),url("'''+(root/'assets/wallpapers/midnight.png').as_uri()+'''");background-size:cover}
 label{color:white;font:20px Sans}#clock{font-size:108px;font-weight:600;letter-spacing:-4px}
 #hint{font-size:17px;color:#e7e5fb}#notices{background:rgba(25,27,48,.78);border:1px solid rgba(255,255,255,.15);padding:18px 28px;border-radius:24px;font-size:17px}
+button{background:#45405f;border:0;border-radius:22px;box-shadow:none}button:active{background:#8460da}
 #handle{background:#fafaff;border-radius:4px}''').encode())
 Gtk.StyleContext.add_provider_for_screen(w.get_screen(),css,800)
 events=Gtk.EventBox(visible_window=False,above_child=True)
-w.add(events)
+import threading
+sys.path.insert(0,str(root/'apps'))
+from devices import ScreenPin,keypad
+pin=ScreenPin(conf)
+stack=Gtk.Stack()
+stack.set_transition_type(Gtk.StackTransitionType.SLIDE_UP_DOWN)
+stack.set_transition_duration(180)
+w.add(stack)
+stack.add_named(events,'clock')
+pad=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,valign=Gtk.Align.CENTER)
+stack.add_named(pad,'pin')
 column=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10)
 events.add(column)
 def item(name='',text=''):
@@ -55,7 +67,7 @@ def refresh():
     date.set_text(['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'][t.tm_wday]+', '+str(t.tm_mday)+' '+'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split()[t.tm_mon-1])
     b=Path('/sys/class/power_supply/battery')
     battery.set_text('FoxOS    ·    '+read(b/'capacity','—')+' %'+('   ·   Заряжается' if read(b/'status')=='Charging' else ''))
-    notice.set_text(read(run/'fox-notices') or 'Нет новых уведомлений')
+    notice.set_text('Защищено PIN' if pin.enabled() else (read(run/'fox-notices') or 'Нет новых уведомлений'))
     return True
 def notify(name,sig):
     try:
@@ -71,18 +83,63 @@ def notify_bar():
 def power(on):
     try:return sp.call(['swaymsg','-q','output','DSI-1','power','on' if on else 'off'],timeout=3)==0
     except (OSError,sp.SubprocessError):return False
+def chime():
+    if (conf/'silent-unlock').exists():return
+    def play():
+        import math,struct,wave,io,shutil,tempfile
+        player=shutil.which('pw-play') or shutil.which('paplay') or shutil.which('aplay')
+        if not player:return
+        buf=io.BytesIO()
+        with wave.open(buf,'wb') as wav:
+            wav.setparams((1,2,24000,0,'NONE',''))
+            def tone(t,hz):
+                return 0 if t<=0 else math.sin(math.tau*hz*t)*min(1,t*80)*math.exp(-14*t)
+            wav.writeframes(b''.join(struct.pack('<h',int(4500*(tone(i/24000,660)+tone(i/24000-.065,990)))) for i in range(10080)))
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.wav') as sound:
+                sound.write(buf.getvalue())
+                sound.flush()
+                sp.run([player,sound.name],timeout=3,stderr=sp.DEVNULL)
+        except (OSError,sp.SubprocessError):pass
+    threading.Thread(target=play,daemon=True).start()
+
+def reset_pad():
+    for child in pad.get_children():child.destroy()
+    stack.set_visible_child(events)
+
+def unlock():
+    global ready
+    ready=float('inf')
+    pad.set_sensitive(False)
+    chime()
+    fade(False)
+
+def request_unlock():
+    if not pin.enabled():return unlock()
+    def check(value):
+        if asleep or time.monotonic()<ready:return 'Введите PIN'
+        if pin.verify(value):return unlock()
+        return 'Неверный PIN или пауза 30 с'
+    pad.set_sensitive(True)
+    pad.add(keypad('Введите PIN',check,reset_pad))
+    pad.show_all()
+    stack.set_visible_child(pad)
+
 def fade(show):
     global anim
     if anim:GLib.source_remove(anim)
+    motion=not (conf/'no-motion').exists()
+    stack.set_transition_duration(180 if motion else 0)
     begin=time.monotonic()
     def step():
         global anim
-        t=min(1,(time.monotonic()-begin)/.22)
-        column.set_opacity(1-(1-t)**3 if show else (1-t)**2)
+        t=min(1,(time.monotonic()-begin)/.28) if motion else 1
+        stack.set_opacity(1-(1-t)**3 if show else 1-t*t)
+        stack.set_margin_bottom(0 if show else int(80*t*t))
         if t>=1:
             anim=0
             if not show:
-                w.hide();stamp.unlink(missing_ok=True);notify_bar()
+                w.hide();reset_pad();stamp.unlink(missing_ok=True);notify_bar()
             return False
         return True
     anim=GLib.timeout_add(16,step)
@@ -93,6 +150,9 @@ def cover(dark):
     notify_bar()
     for service in ('status','control'):notify(service,signal.SIGHUP)
     notify('keyboard',signal.SIGUSR2)
+    reset_pad()
+    stack.set_margin_bottom(0)
+    stack.set_opacity(0)
     w.show_all();refresh();fade(True)
     asleep=dark
     if dark:
@@ -113,7 +173,7 @@ def gesture(_,ev):
     elif ev.type==E.TOUCH_CANCEL:start=None
     elif ev.type in (E.TOUCH_END,E.BUTTON_RELEASE) and start:
         x,y=ev.get_coords()[-2:];dx=x-start[0];dy=start[1]-y;start=None
-        if dy>=max(55,min(110,w.get_allocated_height()*.1)) and dy>abs(dx)*1.2:fade(False)
+        if dy>=max(55,min(110,w.get_allocated_height()*.1)) and dy>abs(dx)*1.2:request_unlock()
     return True
 events.add_events(Gdk.EventMask.TOUCH_MASK|Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK)
 events.connect('event',gesture)
@@ -141,5 +201,5 @@ GLib.unix_signal_add(0,signal.SIGHUP,rearm)
 GLib.unix_signal_add(0,signal.SIGTERM,cleanup)
 GLib.timeout_add_seconds(2,refresh)
 rearm()
-if stamp.exists() or '--lock' in sys.argv:cover(False)
+if pin.enabled() or stamp.exists() or '--lock' in sys.argv:cover(False)
 Gtk.main()

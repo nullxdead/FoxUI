@@ -16,6 +16,7 @@ ApplicationWindow {
   let list=restore("home3","order2","0,1,2,3,4,5,6,7,8,9,10,11")
   if(host.pref("native1","0")!=="1")list=list.concat([14,15,16,17])
   if(host.pref("bootPinned","0")!=="1"&&!list.includes(18))list.push(18)
+  if(host.pref("vesktop33","0")!=="1"&&!list.includes(19))list.push(19)
   return list
  }
  property var pinned:restore("dock3","pinned2","6,3,2,0,7,5").slice(0,6).concat([12,13])
@@ -24,12 +25,14 @@ ApplicationWindow {
  property int sizeChoice:Number(host.pref("iconSize","76"))
  function restore(key,old,defaultList){
   let data=JSON.parse(host.pref(key,"null"))||host.pref(old,defaultList).split(",").map(Number)
+  data=data.map(x=>typeof x!=="string"?x:/\/(foxui-|dev\.vencord\.)?vesktop(-fixed)?\.desktop$/i.test(x)?"fox-vesktop":/\/(foxui-)?foxboot\.desktop$/i.test(x)?"foxboot":x)
   return data.map(x=>typeof x==="number"?x:entries.findIndex(a=>a[2]===x)).filter((x,i,a)=>x>=0&&x<12||x>=14&&x<entries.length).filter((x,i,a)=>a.indexOf(x)===i)
  }
  function persist(d){
   host.save(d?"dock3":"home3",JSON.stringify((d?pinned:order).map(x=>x<14?x:entries[x][2])))
  }
- function art(i){return i>=builtins.length?entries[i][0]:Qt.resolvedUrl("../icons/"+entries[i][0]+".svg")}
+ property string vesIcon:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x2="0.9" y2="1"><stop stop-color="#8f85ff"/><stop offset="1" stop-color="#4936b9"/></linearGradient></defs><rect width="128" height="128" rx="31" fill="url(#g)"/><path fill="#fff" d="M25 33h20l19 43 19-43h20L75 94H53z"/><circle cx="94" cy="87" r="10" fill="#8fffdc"/></svg>')
+ function art(i){if(i===19)return vesIcon;return i>=builtins.length?entries[i][0]:Qt.resolvedUrl("../icons/"+entries[i][0]+".svg")}
  function edit(i){if(i>=0&&i!==12&&i!==13){menu.app=i;menu.open()}}
  Popup{id:menu;property int app:0;anchors.centerIn:parent;modal:true;padding:16;width:Math.min(316,w.width-20)
   background:Tile{}
@@ -74,7 +77,7 @@ ApplicationWindow {
  property var builtins:[
  ["photos","Галерея","fox-photos"],["clock","Часы","fox-clock"],["notes","Заметки",3],["files","Файлы","fox-files"],["telegram","Telegram","telegram"],["control","Настройки",2],
  ["web","Браузер","teos"],["term","Терминал","fox-term"],["calc","Калькулятор","fox-calc"],["text","Редактор","fox-text"],["monitor","Система","fox-monitor"],["network","Сеть","fox-network"],
- ["tasks","Окна",1],["library","Приложения",4],["camera","Камера","fox-camera"],["music","Музыка","fox-music"],["store","Магазин","fox-store"],["updates","Обновления","fox-updates"],["foxboot","FoxBoot","foxboot"]]
+ ["tasks","Окна",1],["library","Приложения",4],["camera","Камера","fox-camera"],["music","Музыка","fox-music"],["store","Магазин","fox-store"],["updates","Обновления","fox-updates"],["foxboot","FoxBoot","foxboot"],["vesktop","Vesktop","fox-vesktop"]]
  property var entries:builtins.concat(catalog.map(a=>["image://app/"+a.icon,a.title,a.path]))
  function press(i){
   let a=entries[i][2]
@@ -122,7 +125,7 @@ ApplicationWindow {
   NumberAnimation{target:pages;property:"opacity";from:0;to:1;duration:235}
   NumberAnimation{target:pages;property:"scale";from:0.93;to:1;duration:360;easing.type:Easing.OutCubic}
  }
- Component.onCompleted:{persist(false);host.save("bootPinned","1");host.save("native1","1");reveal.start();if(Qt.application.arguments.indexOf("--settings")>=0)page=2}
+ Component.onCompleted:{persist(false);persist(true);host.save("vesktop33","1");host.save("bootPinned","1");host.save("native1","1");reveal.start();if(Qt.application.arguments.indexOf("--settings")>=0)page=2}
  property var tasks:[]
  property string theme:host.pref("theme","auto")
  property date now:new Date()
@@ -298,7 +301,7 @@ ApplicationWindow {
        }
        ColumnLayout{spacing:18
         Heading{text:"FoxOS Pad  ·  1.1"}
-        Detail{text:"FoxUI 3.1   ·   ARM64"}
+        Detail{text:"FoxUI 3.3   ·   ARM64"}
         Detail{text:"Ядро Linux   "+(settings.info.kernel||"—")}
         Detail{text:"Свободно   "+(settings.info.space||"—")}
         Detail{text:"Батарея   "+w.level+(settings.info.status==="Charging"?"   ·   Зарядка":"")}
@@ -324,14 +327,14 @@ ApplicationWindow {
     }
    }
    GridView{id:grid;clip:true;cellWidth:width/Math.max(1,Math.floor(width/138));cellHeight:132
-    model:catalog.filter(a=>!["org.gnome.Loupe","org.gnome.clocks","org.gnome.Nautilus","org.gnome.TextEditor","org.gnome.Calculator","org.gnome.SystemMonitor","nm-connection-editor","foot"].some(k=>a.path.endsWith("/"+k+".desktop"))&&a.title.toLowerCase().includes(query.text.toLowerCase()))
+    model:[{title:"Vesktop",path:"fox-vesktop",icon:""},{title:"FoxBoot",path:"foxboot",icon:""}].concat(catalog.filter(a=>!(/\/(foxui-|dev\.vencord\.)?(vesktop(-fixed)?|foxboot)\.desktop$/i.test(a.path)))).filter(a=>!["org.gnome.Loupe","org.gnome.clocks","org.gnome.Nautilus","org.gnome.TextEditor","org.gnome.Calculator","org.gnome.SystemMonitor","nm-connection-editor","foot"].some(k=>a.path.endsWith("/"+k+".desktop"))&&a.title.toLowerCase().includes(query.text.toLowerCase()))
     delegate:Item{
      width:grid.cellWidth;height:128
      scale:hit.pressed?0.87:1
      Behavior on scale{NumberAnimation{duration:165;easing.type:Easing.OutBack}}
      NumberAnimation on opacity {from:0;to:1;duration:220+Math.min(index,12)*32}
      Rectangle{anchors.horizontalCenter:parent.horizontalCenter;y:6;width:74;height:74;radius:22;color:"#f7f4ff"
-      Image{anchors.centerIn:parent;width:56;height:56;source:"image://app/"+modelData.icon}
+      Image{anchors.centerIn:parent;width:56;height:56;source:modelData.path==="fox-vesktop"?w.art(19):modelData.path==="foxboot"?w.art(18):"image://app/"+modelData.icon}
      }
      Label{y:86;width:parent.width;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;text:modelData.title;color:"white";style:Text.Outline;styleColor:"#77312255"}
      MouseArea{id:hit;anchors.fill:parent;onClicked:w.openApp(modelData.path)

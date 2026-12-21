@@ -2,6 +2,125 @@
 import json,subprocess,sys,os
 name=sys.argv[1]
 key=os.path.basename(name).removesuffix('.desktop')
+from pathlib import Path
+import shutil,fcntl,tempfile
+root=Path(__file__).resolve().parents[1]
+state=Path.home()/'.local/state/foxui'
+desktop=Path(os.getenv('XDG_DATA_HOME') or Path.home()/'.local/share')/'applications'
+ves_id='dev.vencord.Vesktop'
+logo="""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs><linearGradient id="g" x2="0.9" y2="1"><stop stop-color="#8f85ff"/><stop offset="1" stop-color="#4936b9"/></linearGradient></defs>
+<rect width="128" height="128" rx="31" fill="url(#g)"/>
+<path fill="#fff" d="M25 33h20l19 43 19-43h20L75 94H53z"/>
+<circle cx="94" cy="87" r="10" fill="#8fffdc"/></svg>"""
+
+def put(path,data):
+    if path.is_file() and path.read_bytes()==data.encode():return
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        f.write(data.encode())
+    os.replace(f.name,path)
+
+def shortcuts():
+    desktop.mkdir(parents=True,exist_ok=True)
+    state.mkdir(parents=True,exist_ok=True)
+    put(state/'vesktop.svg',logo)
+    for key,title,icon in [('foxboot','FoxBoot',root/'icons/foxboot.svg'),('vesktop','Vesktop',state/'vesktop.svg')]:
+        put(desktop/('foxui-'+key+'.desktop'),f'''[Desktop Entry]
+Type=Application
+Name={title}
+Exec="{root}/scripts/foxlaunch" {key}
+Icon={icon}
+Terminal=false
+Categories={'Network' if key=='vesktop' else 'System'};
+''')
+
+def vesktop():
+    native=shutil.which('vesktop')
+    if native:return [native]
+    for path in ('/opt/Vesktop/vesktop','/opt/vesktop/vesktop'):
+        if os.access(path,os.X_OK):return [path]
+    if shutil.which('flatpak') and subprocess.call(['flatpak','info',ves_id],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)==0:
+        return ['flatpak','run',ves_id]
+
+def provision(auto):
+    shortcuts()
+    with (state/'vesktop.lock').open('a') as fd:
+        fcntl.flock(fd,fcntl.LOCK_EX)
+        done=state/'vesktop-3.3'
+        cmd=vesktop()
+        if not cmd and (not auto or not done.exists()):
+            if not shutil.which('flatpak'):sys.exit('Для установки Vesktop требуется Flatpak')
+            source='https://dl.flathub.org/repo/flathub.flatpakrepo'
+            for args in [['remote-add','--if-not-exists','foxui-flathub',source],['install','-y','--noninteractive','foxui-flathub',ves_id]]:
+                if subprocess.call(['flatpak',args[0],'--user',*args[1:]]):sys.exit('Не удалось установить Vesktop. Проверьте сеть и повторите запуск.')
+            cmd=vesktop()
+        if cmd and not done.exists():
+            for name in ['vesktop.desktop','vesktop-fixed.desktop','dev.vencord.Vesktop.desktop','foxboot.desktop']:
+                old=desktop/name
+                if old.is_file() and not old.is_symlink() and not (state/name).exists():
+                    shutil.move(old,state/name)
+            done.touch()
+        return cmd
+
+def boot():
+    import gi
+    gi.require_version('Gtk','3.0')
+    from gi.repository import Gtk,GLib
+    GLib.set_prgname('foxboot')
+    win=Gtk.Window(title='FoxBoot')
+    win.set_default_size(410,300)
+    win.connect('destroy',Gtk.main_quit)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=24,valign=Gtk.Align.CENTER)
+    win.add(box)
+    marker=Path('/etc/foxos-safe')
+    status=Gtk.Label()
+    def refresh():
+        status.set_markup('<big><b>Следующий запуск    ·    '+('GNOME' if marker.exists() else 'FoxOS')+'</b></big>')
+        return True
+    box.add(status)
+    hint=Gtk.Label(label='Изменение вступит в силу после перезагрузки.',wrap=True)
+    def choose(_,safe):
+        if marker.exists()==safe:return
+        if not Path('/etc/systemd/system/fox-boot.service').exists() or not Path('/etc/systemd/system/gdm.service.d/90-foxos.conf').exists():
+            hint.set_text('Не обнаружена настройка автозагрузки FoxOS Pad.')
+            return
+        if marker.is_symlink() or (marker.exists() and (not marker.is_file() or marker.stat().st_size)):
+            hint.set_text('Проверьте /etc/foxos-safe вручную.')
+            return
+        dialog=Gtk.MessageDialog(transient_for=win,modal=True,text='Загрузить '+('GNOME' if safe else 'FoxOS')+' при следующем включении?')
+        dialog.add_buttons('Отмена',0,'Продолжить',1)
+        answer=dialog.run()
+        dialog.destroy()
+        if answer!=1:return
+        action=['/usr/bin/touch' if safe else '/usr/bin/unlink',str(marker)]
+        if os.getenv('SWAYSOCK') and shutil.which('foot'):
+            subprocess.Popen(['foot','--hold','sudo',*action])
+        elif shutil.which('pkexec'):
+            subprocess.Popen(['pkexec',*action])
+        else:
+            hint.set_text('Требуется pkexec или терминал foot в FoxUI.')
+            return
+        hint.set_text('Подтвердите действие администратора и проверьте режим выше перед перезагрузкой.')
+    refresh()
+    for safe,title in [(False,'FoxOS Pad'),(True,'GNOME')]:
+        b=Gtk.Button(label=title,height_request=52)
+        b.connect('clicked',choose,safe)
+        box.add(b)
+    box.add(hint)
+    GLib.timeout_add_seconds(1,refresh)
+    win.show_all()
+    Gtk.main()
+
+if name=='--provision':
+    provision(True)
+    sys.exit()
+if key in ('foxboot','foxui-foxboot'):
+    boot()
+    sys.exit()
+if key in ('fox-vesktop','vesktop','foxui-vesktop','dev.vencord.Vesktop','vesktop-fixed'):
+    cmd=provision(False)
+    if not cmd:sys.exit('Vesktop недоступен')
+    os.execvp(cmd[0],cmd)
 app={'foxboot':'foxboot','teos':'teos-browser','telegram':'org.telegram.desktop','nm-connection-editor':'nm-connection-editor','org.codeberg.dnkl.foot':'foot'}.get(key,key)
 def find(node):
     if (node.get('app_id') or '').lower()==app.lower():return node['id']
@@ -12,9 +131,6 @@ tree=json.loads(subprocess.check_output(['swaymsg','-rt','get_tree']))
 win=find(tree)
 if win:
     os.execlp('foxdesk','foxdesk','focus',str(int(win)))
-if key=='foxboot':
-    if not os.access('/usr/local/bin/foxboot',os.X_OK):sys.exit('FoxBoot не установлен')
-    os.execlp('swaymsg','swaymsg','exec /usr/local/bin/foxboot')
 if key.startswith('fox-') and key[4:] in ('devices','photos','camera','calc','files','clock','music','updates','store','network','term','text','monitor'):
     os.execlp('swaymsg','swaymsg','exec foxapp '+key[4:])
 if key=='telegram':os.execlp('flatpak','flatpak','run','org.telegram.desktop')

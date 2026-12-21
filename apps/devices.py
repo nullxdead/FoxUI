@@ -3,6 +3,103 @@ import sys,os,subprocess as sp,signal,re,json,threading
 from pathlib import Path
 from gi.repository import Gtk,GLib
 
+import hashlib,hmac,tempfile,time,fcntl
+
+class ScreenPin:
+    def __init__(self,folder):
+        self.path=folder/'screen-pin'
+        self.delay=folder/'screen-delay'
+
+    def enabled(self):
+        return os.path.lexists(self.path)
+
+    @staticmethod
+    def derive(code,salt):
+        return hashlib.scrypt(code.encode('ascii'),salt=salt,n=16384,r=8,p=1,dklen=32)
+
+    def save(self,code):
+        if not re.fullmatch('[0-9]{6}',code):raise ValueError('PIN')
+        salt=os.urandom(16)
+        with tempfile.NamedTemporaryFile(dir=self.path.parent,delete=False) as f:
+            f.write(salt+self.derive(code,salt))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(f.name,self.path)
+
+    def verify(self,code):
+        with self.delay.open('a+') as state:
+            fcntl.flock(state,fcntl.LOCK_EX)
+            state.seek(0)
+            count,until=json.loads(state.read() or '[0,0]')
+            if time.time()<until:return False
+            data=self.path.read_bytes()
+            ok=len(data)==48 and hmac.compare_digest(self.derive(code,data[:16]),data[16:])
+            count=0 if ok else count+1
+            state.truncate(0)
+            json.dump([count,time.time()+30 if count>=5 else 0],state)
+            return ok
+
+def keypad(prompt,submit,cancel):
+    grid=Gtk.Grid(column_spacing=8,row_spacing=6,halign=Gtk.Align.CENTER)
+    title=Gtk.Label(label=prompt)
+    dots=Gtk.Label()
+    grid.attach(title,0,0,3,1)
+    grid.attach(dots,0,1,3,1)
+    code=''
+    def press(_,key):
+        nonlocal code
+        if key=='Назад':
+            code=''
+            cancel()
+            return
+        code=code[:-1] if key=='⌫' else code+key
+        if len(code)==6:
+            value,code=code,''
+            try:result=submit(value)
+            except (OSError,ValueError):result='Ошибка чтения или записи PIN'
+            if result is None:return
+            title.set_text(result)
+        dots.set_text('  '.join('●'*len(code)+'○'*(6-len(code))))
+    for i,key in enumerate([*'123456789','Назад','0','⌫']):
+        b=Gtk.Button(label=key)
+        b.set_size_request(90,54)
+        b.connect('clicked',press,key)
+        grid.attach(b,i%3,2+i//3,1,1)
+    press(None,'⌫')
+    return grid
+
+def configure_pin(parent,pin,remove):
+    dialog=Gtk.Dialog(title='Код блокировки',transient_for=parent,modal=True)
+    dialog.set_border_width(18)
+    previous=pin.path.read_bytes() if pin.enabled() else None
+    stage='old' if previous is not None else 'new'
+    first=''
+    def finish():dialog.response(Gtk.ResponseType.CANCEL)
+    def submit(value):
+        nonlocal first,stage
+        if (pin.path.read_bytes() if pin.enabled() else None)!=previous:
+            return 'PIN изменён. Закройте окно'
+        if stage=='old':
+            if not pin.verify(value):return 'Неверный PIN или пауза 30 с'
+            if remove:
+                pin.path.unlink()
+                return finish()
+            stage='new'
+            return 'Введите новый PIN'
+        if stage=='new':
+            first=value
+            stage='repeat'
+            return 'Повторите PIN'
+        if value!=first:
+            stage='new'
+            return 'Не совпадает. Введите новый PIN'
+        pin.save(value)
+        finish()
+    dialog.get_content_area().add(keypad('Текущий PIN' if previous is not None else 'Новый PIN из 6 цифр',submit,finish))
+    dialog.show_all()
+    dialog.run()
+    dialog.destroy()
+
 def build(bar,body,box,fill,card,label,button,scroll,clear,message,render):
     settings=Path.home()/'.config/foxos'
     settings.mkdir(parents=True,exist_ok=True)
@@ -31,6 +128,23 @@ def build(bar,body,box,fill,card,label,button,scroll,clear,message,render):
     def add(title,value):
         r=card(False);fill(r,label(title));r.add(label(value,'sub'));rows.add(r)
     def display():
+        pin=ScreenPin(settings)
+        def change(remove=False):
+            configure_pin(body.get_toplevel(),pin,remove)
+            refresh()
+        rows.add(label('Экран блокировки','heading'))
+        rows.add(button('Изменить PIN' if pin.enabled() else 'Задать PIN',change,'accent'))
+        if pin.enabled():rows.add(button('Отключить PIN',lambda:change(True)))
+        rows.add(label('PIN защищает экран FoxUI. Системный пароль Ubuntu не меняется.','sub'))
+        def option(name,title):
+            flag=settings/name
+            def toggle():
+                if flag.exists():flag.unlink()
+                else:flag.touch()
+                refresh()
+            rows.add(button(title+('  ·  Выкл' if flag.exists() else '  ·  Вкл'),toggle))
+        option('silent-unlock','Звук разблокировки')
+        option('no-motion','Анимация разблокировки')
         dest=settings/'idle'
         selected=dest.read_text().strip() if dest.exists() else '300'
         rows.add(label('Выключать экран при бездействии','heading'))
@@ -41,7 +155,6 @@ def build(bar,body,box,fill,card,label,button,scroll,clear,message,render):
             refresh()
         for sec,text in [(30,'30 секунд'),(60,'1 минута'),(120,'2 минуты'),(300,'5 минут'),(600,'10 минут'),(1800,'30 минут'),(0,'Никогда')]:
             rows.add(button(text,lambda s=sec:save(s),'accent' if selected==str(sec) else ''))
-        rows.add(label('Кнопка питания включает экран. Свайп вверх открывает сеанс без пароля.','sub'))
     def bluetooth():
         def scan():
             message('Поиск устройств…')

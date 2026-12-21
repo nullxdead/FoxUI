@@ -1,4 +1,4 @@
-# FoxUI 3.1 · FoxOS Pad
+# FoxUI 3.3 · FoxOS Pad
 
 Touch-first Qt Quick and Wayland shell for Lenovo Tab M11 (TB330 series) on Ubuntu 24.04 ARM64. Developer preview.
 
@@ -8,9 +8,11 @@ Touch-first Qt Quick and Wayland shell for Lenovo Tab M11 (TB330 series) on Ubun
 
 Swipe up from the bottom to go home. Hold the navigation bar to take a screenshot. Swipe down from the left side of the status bar for notifications or from the right for quick settings. Hold an icon to pin or move it.
 
-FoxUI includes a shared Russian, Ukrainian and English keyboard, windowed PC mode, device settings, a gallery, file manager, calculator, clock, notes, terminal, music player and V4L2 camera interface. The browser uses [TeOS Browser](https://github.com/teemofoxters/TeOS-Browser). Telegram Desktop and the device-specific FoxBoot switcher are installed separately.
+FoxUI includes a shared Russian, Ukrainian and English keyboard, windowed PC mode, device settings, a gallery, file manager, calculator, clock, notes, terminal, music player and V4L2 camera interface. The browser uses [TeOS Browser](https://github.com/teemofoxters/TeOS-Browser). Telegram Desktop is installed separately. On first session startup FoxUI registers FoxBoot and Vesktop. If Vesktop is missing it tries a per-user Flatpak installation from Flathub. Install Flatpak and connect to the internet first. Opening Vesktop retries installation. Known old local shortcuts are backed up in ~/.local/state/foxui after Vesktop is detected. Rolling back UI files leaves installed applications, shortcuts and preferences in place.
 
-**Swipe unlock is not authentication.** Anyone with access to the display can open the session. The power key switches off the display while keeping the OS running. Deep suspend is disabled. Hardware support depends on the tablet kernel. The test kernel exposes no built-in V4L2 camera or usable accelerometer.
+FoxBoot selects the next session using /etc/foxos-safe on tablets configured as described in docs/autostart.md. Confirm in foot with sudo in FoxUI or via pkexec in GNOME. Check the displayed target and reboot manually. The FoxBoot shortcut in GNOME selects FoxOS again. No automatic reboot or partition changes.
+
+Set an optional six-digit PIN in Устройства → Экран и блокировка. After a swipe, use the on-screen keypad. Five failed entries trigger a 30-second pause. Change or disable the PIN with the current code. Unlock sound uses pw-play, paplay or aplay. **This is a shell curtain, not an OS authentication boundary.** It does not use PAM or a Wayland session lock. Other sessions, compositor shortcuts, shell failure or access to the user account can bypass it. Rolling back to 3.1 disables PIN enforcement. The power key switches off the display while keeping the OS running. Deep suspend is disabled. Hardware support depends on the tablet kernel. The test kernel exposes no built-in V4L2 camera or usable accelerometer.
 
 ## Build on ARM64
 
