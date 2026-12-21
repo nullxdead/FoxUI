@@ -1,6 +1,7 @@
 {
-  "version": "3.5.0",
+  "version": "3.5.1",
   "history": [
+    "3.5.1 · Fixed supervisor checksum.",
     "3.5.0  ·  Автоперезапуск FoxShell и фоновых служб после обновления, перезагрузка Sway при изменении конфига, новый FoxBoot, иконки Lucide, улучшенная поддержка физической клавиатуры и окон. Перезапустите сеанс FoxUI после установки.",
     "3.3.3 · Дополнительные горячие клавиши физической клавиатуры. Перезапустите сеанс FoxUI.",
     "3.3.2  ·  Физическая клавиатура, Alt+Shift (EN/RU/UA), ввод PIN и индикатор языка. Перезапустите сеанс FoxUI.",
@@ -30,7 +31,7 @@
     "framework/volume.py": "5430aaa270dd2bcf9caaf808e9d336ffdbb667ecc8ed14b56626ca15d23cdb3e",
     "icons/devices.svg": "78f3dff58ca47866f5b207188622ebaca85055050685258ae1a295485dc3bccc",
     "icons/foxboot.svg": "5dc905ebee6d8a15cf0b5cba064b3c9fc09b4561a7bc2a7187d4dc814fba76e9",
-    "scripts/foxdesk": "45f8ddf2a3aec3dc17d65c856d943f5be06237ad0a8b68f21aa9bf22d2c11fa0",
+    "scripts/foxdesk": "62a4865670cddaa28cb2a52e663c1f490dca46e0812982fe43ed289ee5572e33",
     "scripts/foxfield": "e7152a12f6de8f0616d99a6280d99d2edd4260e997b7a5604a5cc5fae48a74ac",
     "scripts/foxguard": "9d1deaf24aa6529901992041fb3a7c219644bc98c2b17cd719490369c7756e0e",
     "scripts/foxkey": "3ff57548f62b00d01d177539d25c5da4f515c814e9e09389aabfe8b40f553087",
