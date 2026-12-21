@@ -1,10 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg"
- width="96" height="96" viewBox="0 0 96 96">
- <rect x="2" y="2" width="92" height="92"
- rx="25" fill="#30343F"/>
- <g color="#B8F0C6" stroke="#B8F0C6" fill="none"
- stroke-width="4" stroke-linecap="round"
- stroke-linejoin="round">
- <rect x="20" y="25" width="56" height="46" rx="8"/><path d="M31 38L43 48L31 58M49 58H64"/>
- </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#7f8a99"/>
+    <stop offset="100%" stop-color="#3f4652"/>
+  </linearGradient>
+</defs>
+<rect x="10" y="10" width="108" height="108" rx="28" fill="url(#bg)"/>
+<g transform="translate(32,32) scale(2.6667)" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+
+  <path d="M12 19h8" />
+  <path d="m4 17 6-6-6-6" />
+
+</g>
 </svg>

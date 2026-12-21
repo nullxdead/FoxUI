@@ -13,6 +13,18 @@ scripts/foxfield scripts/foxguard scripts/foxkey scripts/foxlock scripts/foxlaun
 scripts/foxstate scripts/foxwallpapers scripts/foxdesk scripts/foxkeyboard scripts/foxpill scripts/foxstatus
 icons/foxboot.svg icons/devices.svg compositor/direct.conf
 """.split())
+# 3.5+ may deliver additional icon assets; accept them when declared in manifest.
+MIGRATION_35=1
+ICON_PREFIX='icons/'
+def allowed_name(name):
+    if name in ALLOWED or name in {'foxui-version','scripts/foxupdate','compositor/sway.conf'}:
+        return True
+    if name.startswith(ICON_PREFIX) and name.endswith('.svg') and '/' not in name[len(ICON_PREFIX):]:
+        return True
+    if name.startswith('icons/touch/') and name.endswith('.svg') and '/' not in name[len('icons/touch/'):]:
+        return True
+    return False
+
 def digest(b):return hashlib.sha256(b).hexdigest()
 def get(url):
     with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'FoxUI-Update'}),timeout=15) as r:
@@ -30,10 +42,13 @@ def atomic(p,b,mode=0o644):
         f.write(b);f.flush();os.fsync(f.fileno());os.fchmod(f.fileno(),mode)
     os.replace(f.name,p)
 def path(name):
-    if name not in ALLOWED|{'foxui-version'}:raise ValueError(name)
-    p=ROOT/name
-    if p.resolve()!=p:raise ValueError('Ссылка в пути '+name)
-    return p
+    if not allowed_name(name):raise ValueError(name)
+    p=(ROOT/name).resolve()
+    if ROOT.resolve() not in p.parents and p!=ROOT.resolve():raise ValueError('Ссылка в пути '+name)
+    # prevent symlink escapes via existing parent
+    target=ROOT/name
+    if target.is_symlink() or (target.parent.exists() and target.parent.is_symlink()):raise ValueError('Ссылка в пути '+name)
+    return target
 def backup(names):
     dest=Path(tempfile.mkdtemp(prefix='backup-',dir=STATE))
     meta={}
@@ -92,21 +107,31 @@ def main():
     if not re.fullmatch('[0-9a-f]{40}',rev):raise ValueError('Неизвестная ревизия')
     base='https://raw.githubusercontent.com/'+REPO+'/'+rev+'/'
     m=json.loads(get(base+'version.json'))
-    version=m['version'];files=m['files']
-    if not files or not set(files)<=ALLOWED:raise ValueError('Неподдерживаемый состав обновления')
+    version=m['version'];files=dict(m.get('files',{}))
+    # v2: extra_files may include icons/compositor/scripts outside old 3.3.3 allowlist.
+    extra=m.get('extra_files',{})
+    if not isinstance(extra,dict):extra={}
+    all_files=dict(files);all_files.update(extra)
+    if not all_files or not all(allowed_name(n) for n in all_files):raise ValueError('Неподдерживаемый состав обновления')
     newer=number(version)>number(local())
     if '--apply' in sys.argv and newer:
         if set(m['runtime'])!={'foxshell','foxim','foxidle','foxkeys'}:raise ValueError('Неизвестная сборка')
         for n,sha in m['runtime'].items():
             if digest((ROOT/'bin'/n).read_bytes())!=sha:raise ValueError('Требуется совместимая сборка ARM64')
         data={}
-        for n,sha in files.items():
+        for n,sha in all_files.items():
             p=path(n)
             if p.exists() and digest(p.read_bytes())==sha:continue
             b=get(base+n)
             if digest(b)!=sha:raise ValueError('SHA-256 не совпал для '+n)
             data[n]=b
         install(data,version)
+        # Best-effort post-install: ask supervisor/migration to apply session-level changes.
+        try:
+            if (Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/'foxshell-watch.pid').exists():
+                sp.Popen([str(ROOT/'scripts/foxdesk'),'migrate'],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+        except Exception:
+            pass
     print(json.dumps(dict(installed=local(),available=version,newer=number(version)>number(local()),history=m.get('history',[]))))
 if __name__=='__main__':
     try:main()

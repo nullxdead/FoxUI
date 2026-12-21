@@ -198,9 +198,36 @@ def shell_event(active):
     return True
 check_hardware()
 GLib.timeout_add_seconds(2,check_hardware)
-(Path(os.environ['XDG_RUNTIME_DIR'])/'fox-keyboard.pid').write_text(str(os.getpid()))
+pidfile=Path(os.environ['XDG_RUNTIME_DIR'])/'fox-keyboard.pid'
+pidfile.write_text(str(os.getpid()))
+import atexit
+atexit.register(lambda: pidfile.unlink(missing_ok=True))
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR1,lambda:shell_event(True))
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,lambda:shell_event(False))
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda:Gtk.main_quit() or False)
 threading.Thread(target=monitor,daemon=True).start()
+
+def version_watch():
+    root=Path(__file__).resolve().parents[1]
+    try:
+        cur=(root/'foxui-version').read_text().strip()
+    except OSError:
+        cur=''
+    def tick():
+        try:
+            now=(root/'foxui-version').read_text().strip()
+        except OSError:
+            now=cur
+        if now!=cur:
+            # Apply session-level migrations from updated on-disk scripts, then restart this helper.
+            try:
+                subprocess.Popen([str(root/'scripts/foxdesk'),'migrate'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            GLib.timeout_add(800,lambda:(os.execv(sys.argv[0],[sys.argv[0]]+sys.argv[1:]) or False))
+            return False
+        return True
+    GLib.timeout_add_seconds(2,tick)
 threading.Thread(target=windows,daemon=True).start()
+version_watch()
 Gtk.main()

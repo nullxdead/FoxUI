@@ -65,50 +65,196 @@ def provision(auto):
 def boot():
     import gi
     gi.require_version('Gtk','3.0')
-    from gi.repository import Gtk,GLib
+    from gi.repository import Gtk,GLib,Gdk,Pango
     GLib.set_prgname('foxboot')
-    win=Gtk.Window(title='FoxBoot')
-    win.set_default_size(410,300)
-    win.connect('destroy',Gtk.main_quit)
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=24,valign=Gtk.Align.CENTER)
-    win.add(box)
     marker=Path('/etc/foxos-safe')
-    status=Gtk.Label()
+    state={'busy':False,'target':None}
+    win=Gtk.Window(title='FoxBoot')
+    win.set_default_size(760,520)
+    win.set_position(Gtk.WindowPosition.CENTER)
+    win.connect('destroy',Gtk.main_quit)
+    css=Gtk.CssProvider()
+    css.load_from_data(b"""
+    window{background:#171521}
+    #root{padding:28px}
+    #eyebrow{color:#c9b8ff;font-size:13px;font-weight:700;letter-spacing:1px}
+    #title{color:#f6f3ff;font-size:34px;font-weight:800}
+    #sub{color:#b8b3c9;font-size:14px}
+    #card{background:#211d2f;border:2px solid #2e2940;border-radius:24px;padding:0}
+    #card:hover{background:#262238;border-color:#5d4a9a}
+    #card.selected{background:#2a2342;border-color:#8b6dff}
+    #card-title{color:#f6f3ff;font-size:24px;font-weight:700}
+    #card-desc{color:#b8b3c9;font-size:13px}
+    #badge{background:#3a2f63;color:#e8ddff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700}
+    #badge.active{background:#8e6dff;color:white}
+    #hint{color:#d7d2e6;font-size:13px}
+    #error{color:#ff9fb0;font-size:13px}
+    #progress{color:#d8cfff;font-size:13px}
+    #footer{color:#8f8aa0;font-size:12px}
+    button.action{background:#7e5ef2;color:white;border:0;border-radius:14px;min-height:48px;padding:0 20px;font-weight:700}
+    button.action:hover{background:#9376ff}
+    button.action:disabled{background:#3a3550;color:#8e8aa0}
+    button.ghost{background:#2a2740;color:#ece8f7;border:0;border-radius:14px;min-height:48px;padding:0 20px}
+    """)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,800)
+
+    root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=18)
+    root.set_name('root')
+    win.add(root)
+
+    eyebrow=Gtk.Label(label='FOXOS PAD',xalign=0); eyebrow.set_name('eyebrow')
+    title=Gtk.Label(label='Выбор среды при запуске',xalign=0); title.set_name('title')
+    sub=Gtk.Label(label='Выберите систему для следующей загрузки. Текущая сессия не меняется, перезагрузка выполняется вручную.',xalign=0)
+    sub.set_name('sub'); sub.set_line_wrap(True)
+    root.add(eyebrow); root.add(title); root.add(sub)
+
+    cards=Gtk.Box(spacing=18)
+    cards.set_homogeneous(True)
+    root.pack_start(cards,True,True,0)
+
+    status=Gtk.Label(xalign=0); status.set_name('hint'); status.set_line_wrap(True)
+    progress=Gtk.Label(xalign=0); progress.set_name('progress'); progress.set_line_wrap(True)
+    footer=Gtk.Label(label='FoxBoot меняет только цель следующей загрузки через /etc/foxos-safe. Разделы и данные не затрагиваются.',xalign=0)
+    footer.set_name('footer'); footer.set_line_wrap(True)
+
+    def current_target():
+        return 'gnome' if marker.exists() else 'foxos'
+
+    def can_manage():
+        return Path('/etc/systemd/system/fox-boot.service').exists() and Path('/etc/systemd/system/gdm.service.d/90-foxos.conf').exists()
+
+    def set_busy(text=None):
+        state['busy']=bool(text)
+        progress.set_text(text or '')
+        for child in cards.get_children():
+            child.set_sensitive(not state['busy'])
+        apply_btn.set_sensitive((not state['busy']) and state['target'] is not None and state['target']!=current_target() and can_manage())
+
+    def make_card(key,name,desc,icon_name,color):
+        btn=Gtk.Button()
+        btn.set_name('card')
+        btn.get_style_context().add_class('card')
+        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=22)
+        btn.add(box)
+        top=Gtk.Box(spacing=10)
+        icon=Gtk.Image.new_from_icon_name(icon_name,Gtk.IconSize.DIALOG)
+        icon.set_pixel_size(44)
+        badge=Gtk.Label(label='Текущая')
+        badge.set_name('badge')
+        badge.get_style_context().add_class('badge')
+        badge.set_no_show_all(True)
+        top.pack_start(icon,False,False,0)
+        top.pack_end(badge,False,False,0)
+        box.add(top)
+        name_l=Gtk.Label(label=name,xalign=0); name_l.set_name('card-title')
+        desc_l=Gtk.Label(label=desc,xalign=0); desc_l.set_name('card-desc'); desc_l.set_line_wrap(True)
+        box.add(name_l); box.add(desc_l)
+        accent=Gtk.Box(); accent.set_size_request(-1,6)
+        accent.override_background_color(Gtk.StateFlags.NORMAL,Gdk.RGBA(*color))
+        # simple accent line via label markup spacing not necessary; skip extra widget
+        btn._key=key; btn._badge=badge
+        return btn
+
+    fox=make_card('foxos','FoxOS','Планшетный интерфейс FoxUI с сенсорным рабочим столом, оболочкой и быстрым доступом к приложениям.','computer-symbolic',(0.55,0.43,0.95,1))
+    gnome=make_card('gnome','GNOME','Классический рабочий стол Ubuntu для клавиатуры, мыши и полного десктопного режима.','preferences-desktop-display-symbolic',(0.33,0.70,0.95,1))
+    cards.add(fox); cards.add(gnome)
+
     def refresh():
-        status.set_markup('<big><b>Следующий запуск    ·    '+('GNOME' if marker.exists() else 'FoxOS')+'</b></big>')
-        return True
-    box.add(status)
-    hint=Gtk.Label(label='Изменение вступит в силу после перезагрузки.',wrap=True)
-    def choose(_,safe):
-        if marker.exists()==safe:return
-        if not Path('/etc/systemd/system/fox-boot.service').exists() or not Path('/etc/systemd/system/gdm.service.d/90-foxos.conf').exists():
-            hint.set_text('Не обнаружена настройка автозагрузки FoxOS Pad.')
-            return
-        if marker.is_symlink() or (marker.exists() and (not marker.is_file() or marker.stat().st_size)):
-            hint.set_text('Проверьте /etc/foxos-safe вручную.')
-            return
-        dialog=Gtk.MessageDialog(transient_for=win,modal=True,text='Загрузить '+('GNOME' if safe else 'FoxOS')+' при следующем включении?')
-        dialog.add_buttons('Отмена',0,'Продолжить',1)
-        answer=dialog.run()
-        dialog.destroy()
-        if answer!=1:return
-        action=['/usr/bin/touch' if safe else '/usr/bin/unlink',str(marker)]
-        if os.getenv('SWAYSOCK') and shutil.which('foot'):
-            subprocess.Popen(['foot','--hold','sudo',*action])
-        elif shutil.which('pkexec'):
-            subprocess.Popen(['pkexec',*action])
+        cur=current_target()
+        for c in cards.get_children():
+            selected=state['target']==c._key
+            active=cur==c._key
+            ctx=c.get_style_context()
+            if selected: ctx.add_class('selected')
+            else: ctx.remove_class('selected')
+            c._badge.set_visible(active)
+            if active: c._badge.get_style_context().add_class('active')
+            else: c._badge.get_style_context().remove_class('active')
+        if not can_manage():
+            status.set_name('error')
+            status.set_text('Не обнаружена настройка автозагрузки FoxOS Pad. Проверьте fox-boot.service и gdm drop-in.')
         else:
-            hint.set_text('Требуется pkexec или терминал foot в FoxUI.')
+            status.set_name('hint')
+            target_name='GNOME' if (state['target'] or cur)=='gnome' else 'FoxOS'
+            if state['target'] and state['target']!=cur:
+                status.set_text('Будет выбрано: '+target_name+'. Подтвердите действие администратора, затем перезагрузите устройство вручную.')
+            else:
+                status.set_text('Сейчас выбрано для следующей загрузки: '+('GNOME' if cur=='gnome' else 'FoxOS')+'.')
+        apply_btn.set_sensitive((not state['busy']) and state['target'] is not None and state['target']!=cur and can_manage())
+        return True
+
+    def select(key):
+        if state['busy']:return
+        state['target']=key
+        refresh()
+
+    fox.connect('clicked',lambda *_:select('foxos'))
+    gnome.connect('clicked',lambda *_:select('gnome'))
+
+    actions=Gtk.Box(spacing=12)
+    root.add(status)
+    root.add(progress)
+    root.pack_end(footer,False,False,0)
+    root.pack_end(actions,False,False,0)
+
+    apply_btn=Gtk.Button(label='Применить выбор')
+    apply_btn.get_style_context().add_class('action')
+    reboot_note=Gtk.Label(label='Перезагрузка не выполняется автоматически.',xalign=1)
+    reboot_note.set_name('footer')
+    actions.pack_start(apply_btn,False,False,0)
+    actions.pack_end(reboot_note,True,True,0)
+
+    def run_privileged(action):
+        # preserve existing mechanism: sudo in foot (FoxUI) or pkexec in GNOME
+        if os.getenv('SWAYSOCK') and shutil.which('foot'):
+            return subprocess.Popen(['foot','--hold','sudo',*action])
+        if shutil.which('pkexec'):
+            return subprocess.Popen(['pkexec',*action])
+        return None
+
+    def choose(_btn=None):
+        target=state['target']
+        if state['busy'] or not target or target==current_target():return
+        if not can_manage():
+            refresh(); return
+        if marker.is_symlink() or (marker.exists() and (not marker.is_file() or marker.stat().st_size)):
+            status.set_name('error'); status.set_text('Проверьте /etc/foxos-safe вручную: ожидается обычный файл или отсутствие файла.')
             return
-        hint.set_text('Подтвердите действие администратора и проверьте режим выше перед перезагрузкой.')
+        safe=target=='gnome'
+        dialog=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.NONE,text='Переключить следующую загрузку?')
+        dialog.format_secondary_text('Следующий запуск: '+('GNOME' if safe else 'FoxOS')+'. Текущая сессия и данные не изменятся. Перезагрузку нужно выполнить вручную.')
+        dialog.add_buttons('Отмена',Gtk.ResponseType.CANCEL,('Выбрать GNOME' if safe else 'Выбрать FoxOS'),Gtk.ResponseType.OK)
+        answer=dialog.run(); dialog.destroy()
+        if answer!=Gtk.ResponseType.OK:return
+        action=['/usr/bin/touch' if safe else '/usr/bin/unlink',str(marker)]
+        set_busy('Ожидание подтверждения администратора…')
+        proc=run_privileged(action)
+        if proc is None:
+            set_busy(None)
+            status.set_name('error'); status.set_text('Не найден способ подтверждения: нужен foot в FoxUI или pkexec в GNOME.')
+            return
+        def poll():
+            rc=proc.poll()
+            if rc is None:
+                return True
+            set_busy(None)
+            if rc==0:
+                status.set_name('hint')
+                status.set_text('Готово. Следующий запуск: '+('GNOME' if current_target()=='gnome' else 'FoxOS')+'. Перезагрузите устройство вручную.')
+            else:
+                status.set_name('error')
+                status.set_text('Действие не подтверждено или завершилось ошибкой (код '+str(rc)+'). Цель загрузки не изменена.')
+            refresh()
+            return False
+        GLib.timeout_add(400,poll)
+
+    apply_btn.connect('clicked',choose)
+    state['target']=current_target()
     refresh()
-    for safe,title in [(False,'FoxOS Pad'),(True,'GNOME')]:
-        b=Gtk.Button(label=title,height_request=52)
-        b.connect('clicked',choose,safe)
-        box.add(b)
-    box.add(hint)
-    GLib.timeout_add_seconds(1,refresh)
+    GLib.timeout_add_seconds(2,refresh)
     win.show_all()
+    progress.set_text('')
     Gtk.main()
 
 if name=='--provision':

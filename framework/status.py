@@ -293,20 +293,54 @@ interface=Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0]
 bus.register_object('/org/freedesktop/Notifications',interface,method,None,None)
 Gio.bus_own_name_on_connection(bus,'org.freedesktop.Notifications',Gio.BusNameOwnerFlags.NONE,None,None)
 bar.show_all();update();redraw()
+
+def version_watch():
+    root=Path(__file__).resolve().parents[1]
+    try:
+        cur=(root/'foxui-version').read_text().strip()
+    except OSError:
+        cur=''
+    def tick():
+        try:
+            now=(root/'foxui-version').read_text().strip()
+        except OSError:
+            now=cur
+        if now!=cur:
+            # Apply session-level migrations from updated on-disk scripts, then restart this helper.
+            try:
+                subprocess.Popen([str(root/'scripts/foxdesk'),'migrate'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            GLib.timeout_add(800,lambda:(os.execv(sys.argv[0],[sys.argv[0]]+sys.argv[1:]) or False))
+            return False
+        return True
+    GLib.timeout_add_seconds(2,tick)
+version_watch()
 GLib.timeout_add_seconds(15,update)
+# show keyboard indicator when physical keyboard present
+kb_icon=status_icon('input-keyboard-symbolic')
+kb_icon.set_visible(False)
+def update_kb_icon():
+    present=bool(keyboards())
+    kb_icon.set_visible(present)
+    return True
+update_kb_icon(); GLib.timeout_add_seconds(3,update_kb_icon)
+
 def update_layout(device=None):
     try:
         ids=keyboards()
         if device is None:
             inputs=json.loads(sp.check_output(['swaymsg','-rt','get_inputs'],timeout=2))
         else:inputs=[device]
+        found=False
         for item in inputs:
             if item.get('type')!='keyboard' or (item.get('vendor'),item.get('product')) not in ids:continue
+            found=True
             index=item.get('xkb_active_layout_index')
             if index in (0,1,2):
                 GLib.idle_add(layout_label.set_text,('EN','RU','UA')[index])
                 return
-        if device is None:GLib.idle_add(layout_label.set_text,'')
+        if not found:GLib.idle_add(layout_label.set_text,'')
     except (OSError,ValueError,sp.SubprocessError):pass
 
 def input_events():
@@ -318,6 +352,11 @@ def input_events():
             elif event.get('change') in ('added','removed','xkb_keymap'):update_layout()
 
 threading.Thread(target=input_events,daemon=True).start()
+pidfile=Path(os.environ['XDG_RUNTIME_DIR'])/'fox-status.pid'
+pidfile.write_text(str(os.getpid()))
+import atexit
+atexit.register(lambda: pidfile.unlink(missing_ok=True))
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,lambda:(Gtk.main_quit() or False))
 threading.Thread(target=watch,daemon=True).start()
 (run/"fox-status.pid").write_text(str(os.getpid()))
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGHUP,lambda:(sheet.hide(),toast.hide(),True)[2])

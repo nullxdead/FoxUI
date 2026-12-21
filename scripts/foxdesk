@@ -9,7 +9,7 @@ def apps(node):
     for child in node.get('nodes',[])+node.get('floating_nodes',[]):yield from apps(child)
 def supervise():
     """Own one shell for this Sway session. Never restart Sway or other apps."""
-    import os,fcntl,time
+    import os,fcntl,time,hashlib,signal
     root=Path(__file__).resolve().parents[1]
     runtime=Path(os.environ['XDG_RUNTIME_DIR'])
     socket=Path(os.environ['SWAYSOCK'])
@@ -23,6 +23,11 @@ def supervise():
     child=None
     failures=[]
     version=None
+    conf_hash=None
+    helpers={}
+    def sha(p):
+        try:return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+        except OSError:return None
     def stop():
         if child and child.poll() is None:
             child.terminate()
@@ -30,7 +35,92 @@ def supervise():
             except sp.TimeoutExpired:
                 child.kill()
                 child.wait()
+    def ensure_helper(name,cmd,cwd=None):
+        p=helpers.get(name)
+        if p and p.poll() is None:return p
+        # avoid restart storm: if it exits repeatedly, back off via failures budget only for shell
+        p=sp.Popen(cmd,cwd=cwd)
+        helpers[name]=p
+        return p
+    def restart_helpers():
+        # Restart FoxUI background components owned by the session. Do not touch user apps.
+        for name in ('foxpill','foxkeyboard','foxstatus'):
+            p=helpers.get(name)
+            if p and p.poll() is None:
+                p.terminate()
+                try:p.wait(timeout=2)
+                except sp.TimeoutExpired:p.kill();p.wait()
+            helpers[name]=sp.Popen([str(root/'scripts'/name)])
+    def reload_sway_if_needed():
+        nonlocal conf_hash
+        # Prefer direct.conf when running direct session; fall back to sway.conf.
+        conf=os.environ.get('FOX_SWAY_CONF')
+        if not conf:
+            for c in (root/'compositor/direct.conf',root/'compositor/sway.conf'):
+                if c.exists():conf=str(c);break
+        h=sha(conf) if conf else None
+        if h and conf_hash is None:
+            conf_hash=h
+            return
+        if h and h!=conf_hash:
+            conf_hash=h
+            sp.run(['swaymsg','-q','reload'],timeout=5)
+    def migrate_updater():
+        # Backward-compatible migration: 3.3.3 updater cannot update scripts/foxupdate (not in its allowlist)
+        # and cannot deliver icon assets outside the old allowlist. Patch updater in-place, then run one
+        # self-update pass to fetch extra_files (icons/new updater) declared in version.json.
+        target=root/'scripts/foxupdate'
+        try:cur=target.read_text()
+        except OSError:return
+        marker='MIGRATION_35=1'
+        if marker not in cur:
+            new=cur
+            allow_marker="""ALLOWED=set(\"\"\"
+shell/Main.qml apps/native.py apps/devices.py apps/teos.desktop
+framework/keyboard.py framework/pill.py framework/control.py framework/status.py
+framework/volume.py framework/gesture.py framework/guard.py framework/motion.py
+scripts/foxfield scripts/foxguard scripts/foxkey scripts/foxlock scripts/foxlaunch
+scripts/foxstate scripts/foxwallpapers scripts/foxdesk scripts/foxkeyboard scripts/foxpill scripts/foxstatus
+icons/foxboot.svg icons/devices.svg compositor/direct.conf
+\"\"\".split())"""
+            repl=allow_marker + """
+MIGRATION_35=1
+ICON_PREFIX='icons/'
+def allowed_name(name):
+    if name in ALLOWED or name in {'foxui-version','scripts/foxupdate','compositor/sway.conf'}:
+        return True
+    if name.startswith(ICON_PREFIX) and name.endswith('.svg') and '/' not in name[len(ICON_PREFIX):]:
+        return True
+    if name.startswith('icons/touch/') and name.endswith('.svg') and '/' not in name[len('icons/touch/'):]:
+        return True
+    return False"""
+            if allow_marker in new:new=new.replace(allow_marker,repl)
+            new=new.replace("if name not in ALLOWED|{'foxui-version'}:raise ValueError(name)", "if not allowed_name(name):raise ValueError(name)")
+            new=new.replace("if not files or not set(files)<=ALLOWED:raise ValueError('Неподдерживаемый состав обновления')", "if not files or not all(allowed_name(n) for n in files):raise ValueError('Неподдерживаемый состав обновления')")
+            new=new.replace("p=ROOT/name\n    if p.resolve()!=p:raise ValueError('Ссылка в пути '+name)\n    return p", "p=(ROOT/name).resolve()\n    if ROOT.resolve() not in p.parents and p!=ROOT.resolve():raise ValueError('Ссылка в пути '+name)\n    target=ROOT/name\n    if target.is_symlink() or (target.parent.exists() and target.parent.is_symlink()):raise ValueError('Ссылка в пути '+name)\n    target.parent.mkdir(parents=True,exist_ok=True)\n    return target")
+            new=new.replace("    for n,data in files.items():\n        path(n)", "    for n,data in files.items():\n        p=path(n)\n        p.parent.mkdir(parents=True,exist_ok=True)")
+            # v2 manifest support
+            new=new.replace("    version=m['version'];files=m['files']\n    if not files or not all(allowed_name(n) for n in files):raise ValueError('Неподдерживаемый состав обновления')",
+"""    version=m['version'];files=dict(m.get('files',{}))
+    extra=m.get('extra_files',{})
+    if not isinstance(extra,dict):extra={}
+    all_files=dict(files);all_files.update(extra)
+    if not all_files or not all(allowed_name(n) for n in all_files):raise ValueError('Неподдерживаемый состав обновления')""")
+            new=new.replace("        for n,sha in files.items():", "        for n,sha in all_files.items():")
+            if new!=cur:
+                tmp=target.with_suffix('.tmp')
+                tmp.write_text(new);os.chmod(tmp,0o755);os.replace(tmp,target)
+        # One-time completion pass: fetch extra_files/icons using patched updater.
+        stamp=state/'migrated-3.5'
+        if stamp.exists():return
+        try:
+            r=sp.run([str(target),'--apply'],cwd=root,capture_output=True,text=True,timeout=90)
+            if r.returncode==0:
+                stamp.write_text('ok')
+        except Exception:
+            pass
     try:
+        reload_sway_if_needed()
         while socket.is_socket():
             with (state/'lock').open('a') as lock:
                 try:fcntl.flock(lock,fcntl.LOCK_SH|fcntl.LOCK_NB)
@@ -45,15 +135,151 @@ def supervise():
                         if len(failures)>3:sys.exit('FoxShell: слишком много сбоев за 30 секунд')
                         child=None
                     if child is None or version!=current:
+                        # If foxdesk itself was updated, re-exec to run new supervisor logic.
+                        try:
+                            disk=Path(__file__).read_bytes()
+                        except OSError:
+                            disk=b''
+                        if not hasattr(supervise,'_self'):
+                            supervise._self=disk
+                        elif supervise._self!=disk:
+                            stop()
+                            for name,p in helpers.items():
+                                if p and p.poll() is None:
+                                    p.terminate()
+                                    try:p.wait(timeout=2)
+                                    except sp.TimeoutExpired:p.kill();p.wait()
+                            os.execv(__file__,[__file__,'watch'])
+                        migrate_updater()
                         stop()
-                        child=sp.Popen([root/'bin/foxshell'])
+                        reload_sway_if_needed()
+                        restart_helpers()
+                        child=sp.Popen([str(root/'bin/foxshell')])
                         version=current
+            # Keep helpers alive (lightweight). Do not respawn shell here except version/crash logic above.
+            for name in ('foxpill','foxkeyboard','foxstatus'):
+                p=helpers.get(name)
+                if version is not None and (p is None or p.poll() is not None):
+                    # only restart if we started them; avoid duplicate system-managed instances by checking pidfiles
+                    pf=runtime/(name+'.pid')
+                    if not pf.exists():
+                        helpers[name]=sp.Popen([str(root/'scripts'/name)])
             time.sleep(1)
     finally:
         stop()
+        for name,p in helpers.items():
+            if p and p.poll() is None:
+                p.terminate()
+                try:p.wait(timeout=2)
+                except sp.TimeoutExpired:p.kill();p.wait()
         pid.unlink(missing_ok=True)
 
+def migrate():
+    import os,fcntl,time,hashlib,signal
+    root=Path(__file__).resolve().parents[1]
+    state=Path.home()/'.local/state/foxui'
+    runtime=Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))
+    state.mkdir(parents=True,exist_ok=True,mode=0o700)
+    stamp=state/'migrated-3.5.0'
+    # always ensure updater is patched (idempotent)
+    target=root/'scripts/foxupdate'
+    try:cur=target.read_text()
+    except OSError:cur=''
+    marker='MIGRATION_35=1'
+    if cur and marker not in cur:
+        new=cur
+        allow_marker="""ALLOWED=set(\"\"\"
+shell/Main.qml apps/native.py apps/devices.py apps/teos.desktop
+framework/keyboard.py framework/pill.py framework/control.py framework/status.py
+framework/volume.py framework/gesture.py framework/guard.py framework/motion.py
+scripts/foxfield scripts/foxguard scripts/foxkey scripts/foxlock scripts/foxlaunch
+scripts/foxstate scripts/foxwallpapers scripts/foxdesk scripts/foxkeyboard scripts/foxpill scripts/foxstatus
+icons/foxboot.svg icons/devices.svg compositor/direct.conf
+\"\"\".split())"""
+        repl=allow_marker + """
+MIGRATION_35=1
+ICON_PREFIX='icons/'
+def allowed_name(name):
+    if name in ALLOWED or name in {'foxui-version','scripts/foxupdate','compositor/sway.conf'}:
+        return True
+    if name.startswith(ICON_PREFIX) and name.endswith('.svg') and '/' not in name[len(ICON_PREFIX):]:
+        return True
+    if name.startswith('icons/touch/') and name.endswith('.svg') and '/' not in name[len('icons/touch/'):]:
+        return True
+    return False"""
+        if allow_marker in new:new=new.replace(allow_marker,repl)
+        new=new.replace("if name not in ALLOWED|{'foxui-version'}:raise ValueError(name)", "if not allowed_name(name):raise ValueError(name)")
+        new=new.replace("if not files or not set(files)<=ALLOWED:raise ValueError('Неподдерживаемый состав обновления')", "if not files or not all(allowed_name(n) for n in files):raise ValueError('Неподдерживаемый состав обновления')")
+        new=new.replace("p=ROOT/name\n    if p.resolve()!=p:raise ValueError('Ссылка в пути '+name)\n    return p", "p=(ROOT/name).resolve()\n    if ROOT.resolve() not in p.parents and p!=ROOT.resolve():raise ValueError('Ссылка в пути '+name)\n    target=ROOT/name\n    if target.is_symlink() or (target.parent.exists() and target.parent.is_symlink()):raise ValueError('Ссылка в пути '+name)\n    target.parent.mkdir(parents=True,exist_ok=True)\n    return target")
+        new=new.replace("    for n,data in files.items():\n        path(n)", "    for n,data in files.items():\n        p=path(n)\n        p.parent.mkdir(parents=True,exist_ok=True)")
+        new=new.replace("    version=m['version'];files=m['files']\n    if not files or not all(allowed_name(n) for n in files):raise ValueError('Неподдерживаемый состав обновления')",
+"""    version=m['version'];files=dict(m.get('files',{}))
+    extra=m.get('extra_files',{})
+    if not isinstance(extra,dict):extra={}
+    all_files=dict(files);all_files.update(extra)
+    if not all_files or not all(allowed_name(n) for n in all_files):raise ValueError('Неподдерживаемый состав обновления')""")
+        new=new.replace("        for n,sha in files.items():", "        for n,sha in all_files.items():")
+        if new!=cur:
+            tmp=target.with_suffix('.tmp'); tmp.write_text(new); os.chmod(tmp,0o755); os.replace(tmp,target)
+    # fetch extra files once (icons/new updater/sway.conf etc.)
+    if not stamp.exists():
+        try:
+            r=sp.run([str(root/'scripts/foxupdate'),'--apply'],cwd=root,capture_output=True,text=True,timeout=120)
+            if r.returncode==0: stamp.write_text('ok')
+        except Exception:
+            pass
+    # restart helpers and reload sway config if watcher is old (no MIGRATION_35 behavior)
+    # Use pidfiles / pgrep to avoid duplicates.
+    def running(name):
+        pf=runtime/(name+'.pid')
+        try:
+            pid=int(pf.read_text().strip())
+            os.kill(pid,0)
+            return True
+        except Exception:
+            return False
+    # Ask old helpers to exit gracefully; they will be relaunched by watch loop or we start them.
+    # But old watch loop may not manage helpers. So start if missing.
+    for name in ('foxpill','foxkeyboard','foxstatus'):
+        pf=runtime/(name+'.pid')
+        try:
+            pid=int(pf.read_text().strip())
+            # send SIGTERM; scripts trap/exit; new ones will be started below
+            os.kill(pid,signal.SIGTERM)
+        except Exception:
+            pass
+    time.sleep(.3)
+    for name in ('foxpill','foxkeyboard','foxstatus'):
+        pf=runtime/(name+'.pid')
+        alive=False
+        try:
+            pid=int(pf.read_text().strip()); os.kill(pid,0); alive=True
+        except Exception:
+            alive=False
+        if not alive:
+            sp.Popen([str(root/'scripts'/name)],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+    # reload sway config to apply new keybindings/config
+    sp.run(['swaymsg','-q','reload'],timeout=5)
+    # Upgrade running supervisor to new code so future updates auto-manage helpers.
+    watch_pid=runtime/'foxshell-watch.pid'
+    try:
+        wpid=int(watch_pid.read_text().strip())
+        cmd=Path(f'/proc/{wpid}/cmdline').read_bytes()
+        if b'foxdesk' in cmd and wpid!=os.getpid():
+            os.kill(wpid,signal.SIGTERM)
+            time.sleep(.3)
+    except Exception:
+        pass
+    # Start new supervisor if not running
+    try:
+        wpid=int(watch_pid.read_text().strip()); os.kill(wpid,0); running=True
+    except Exception:
+        running=False
+    if not running and os.environ.get('SWAYSOCK'):
+        sp.Popen([str(root/'scripts/foxdesk'),'watch'],stdout=sp.DEVNULL,stderr=sp.DEVNULL,start_new_session=True)
+
 if sys.argv[1]=='watch':supervise()
+elif sys.argv[1]=='migrate':migrate()
 elif sys.argv[1]=='toggle':
     if flag.exists():flag.unlink()
     else:flag.touch()

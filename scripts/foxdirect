@@ -2,6 +2,8 @@
 set -eu
 cd "$HOME/FoxOS"
 if [[ -f "$HOME/.local/state/foxui/pending" ]]; then scripts/foxupdate --recover; fi
+# Best-effort migration for 3.5 (safe, idempotent)
+scripts/foxdesk migrate >/tmp/foxui-migrate.log 2>&1 || true
 unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
 export PATH="$PWD/bin:$PWD/scripts:$PATH" XDG_RUNTIME_DIR=/run/user/$(id -u)
 export QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl FOX_REQUIRE_GPU=1

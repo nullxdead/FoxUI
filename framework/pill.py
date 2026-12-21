@@ -1,3 +1,5 @@
+import sys
+from pathlib import Path
 import gi,subprocess,json,os
 gi.require_version("Gtk","3.0")
 gi.require_version("GtkLayerShell","0.1")
@@ -81,5 +83,33 @@ def sync():
         for line in stream.stdout:
             event=json.loads(line)
             if event.get('change') in ('focus','fullscreen_mode','close','init') or event.get('payload')=='foxguard':visible()
+
+def version_watch():
+    root=Path(__file__).resolve().parents[1]
+    try:
+        cur=(root/'foxui-version').read_text().strip()
+    except OSError:
+        cur=''
+    def tick():
+        try:
+            now=(root/'foxui-version').read_text().strip()
+        except OSError:
+            now=cur
+        if now!=cur:
+            # Apply session-level migrations from updated on-disk scripts, then restart this helper.
+            try:
+                subprocess.Popen([str(root/'scripts/foxdesk'),'migrate'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            GLib.timeout_add(800,lambda:(os.execv(sys.argv[0],[sys.argv[0]]+sys.argv[1:]) or False))
+            return False
+        return True
+    GLib.timeout_add_seconds(2,tick)
+pidfile=Path(os.environ['XDG_RUNTIME_DIR'])/'fox-pill.pid'
+pidfile.write_text(str(os.getpid()))
+import atexit,signal as _signal
+atexit.register(lambda: pidfile.unlink(missing_ok=True))
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,_signal.SIGTERM,lambda:(Gtk.main_quit() or False))
 threading.Thread(target=sync,daemon=True).start()
+version_watch()
 Gtk.main()
