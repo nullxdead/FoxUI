@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+import os,subprocess as sp,json,sys,fcntl,time,signal
+from pathlib import Path
+base=Path(os.environ["XDG_RUNTIME_DIR"])
+fd=open(base/'fox-key.lock','a')
+pending=base/'fox-key-pending'
+fcntl.flock(fd,fcntl.LOCK_EX)
+if sys.argv[1]=='down':
+    ident=str(os.getpid())
+    pending.write_text(ident)
+    fcntl.flock(fd,fcntl.LOCK_UN)
+    time.sleep(.72)
+    fcntl.flock(fd,fcntl.LOCK_EX)
+    if pending.exists() and pending.read_text()==ident:
+        pending.unlink()
+        if (base/'fox-locked').exists():
+            sp.run(['foxlock']);sys.exit()
+        if not (base/'fox-control.pid').exists():sys.exit(1)
+        pid=int((base/'fox-control.pid').read_text())
+        if b'/framework/control.py' in Path(f'/proc/{pid}/cmdline').read_bytes():
+            os.kill(pid,signal.SIGUSR2)
+elif pending.exists():
+    pending.unlink()
+    sp.run(['foxlock','toggle'],check=True)

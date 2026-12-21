@@ -1,0 +1,5 @@
+[Unit]
+Description=Delegate the power button to FoxShell
+PartOf=fox-test.service
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=handle-power-key --who=FoxShell --why=Display-only --mode=block /usr/bin/sleep infinity

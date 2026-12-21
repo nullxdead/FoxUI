@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /
+paths=()
+for p in etc boot usr var/lib/dpkg var/lib/{alsa,gdm3,AccountsService,bluetooth} home root opt; do
+ if [[ -e $p ]]; then paths+=("$p"); fi
+done
+need=$(du -sck "${paths[@]}" | tail -1 | cut -f1)
+(( $(df -Pk /var | awk 'END{print $4}') > 3*need+1048576 )) || exit 2
+d=$(mktemp -d /var/backups/fox-$(date +%Y%m%d-%H%M%S)-XXXX)
+echo "$d"
+dpkg-query -W > "$d/packages"
+apt-mark showmanual > "$d/manual"
+systemctl list-unit-files > "$d/units"
+tar --xattrs --acls --numeric-owner -cf "$d/config.tar" "${paths[@]}"
+cd "$d"
+sha256sum config.tar packages manual units > SHA256SUMS
+sha256sum -c SHA256SUMS
+mkdir check
+tar --xattrs --acls -xf config.tar -C check
+for f in etc/passwd usr/local/sbin/tb330fu-touchd; do cmp "/$f" "check/$f"; done
+rm -rf "$d/check"
+touch verified

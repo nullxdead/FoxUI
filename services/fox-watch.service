@@ -1,0 +1,6 @@
+[Unit]
+Description=Return to GDM after FoxShell exit
+[Service]
+Type=simple
+ExecStart=/bin/bash -c 'sleep 14; while systemctl is-active -q fox-test && pgrep -u ubuntu -x foxshell >/dev/null && test -S /run/user/1000/wayland-1 && systemctl is-active -q tb330fu-touchd; do sleep 6; done; systemctl stop fox-test fox-seat; systemctl start gdm; systemctl restart tb330fu-touchd'
+Restart=no

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Система
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp monitor
+Icon=/home/ubuntu/FoxOS/icons/monitor.svg
+Terminal=false
+Categories=Utility;

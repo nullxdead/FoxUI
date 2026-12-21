@@ -1,0 +1,36 @@
+#!/bin/bash
+set -eu
+for i in {1..20}; do
+  [[ -c /dev/snd/pcmC0D0p && -S /run/user/1000/bus ]] && break
+  sleep 1
+done
+[[ -c /dev/snd/pcmC0D0p ]] || { echo "Lenovo playback PCM unavailable"; exit 1; }
+services=(pipewire.service wireplumber.service pipewire-pulse.service)
+systemctl --user start "${services[@]}" || true
+for i in {1..12}; do
+  if [[ $i == 6 ]]; then
+    systemctl --user reset-failed "${services[@]}" || true
+    systemctl --user restart "${services[@]}"
+  fi
+  sleep 1
+  node=$(timeout 2 wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)
+  [[ $node == *node.name* ]] || continue
+  if [[ $node != *'"tb330xu-speakers"'* ]]; then
+    if [[ $node == *'alsa_output.platform-sound.stereo-fallback'* || $node == *'"auto_null"'* ]]; then
+      id=$(wpctl status | sed -nE 's/.* ([0-9]+)\. Lenovo Tab M11 Speakers.*/\1/p' | head -1)
+      [[ -n $id ]] && wpctl set-default "$id"
+      continue
+    fi
+    echo 'Keeping external audio output'
+    exit 0
+  fi
+  volume=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
+  if [[ $volume == *MUTED* || $volume == 'Volume: 0.00' ]]; then
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.30
+    wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
+  fi
+  wpctl get-volume @DEFAULT_AUDIO_SINK@
+  exit 0
+done
+echo 'No usable audio sink after one recovery attempt' >&2
+exit 1

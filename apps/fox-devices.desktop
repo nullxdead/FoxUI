@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Устройства
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp devices
+Icon=/home/ubuntu/FoxOS/icons/devices.svg
+Terminal=false
+Categories=Utility;

@@ -1,0 +1,6 @@
+[Unit]
+Description=FoxOS seat without VTs
+[Service]
+Environment=SEATD_VTBOUND=0
+ExecStart=/run/fox-seatd -g ubuntu
+Restart=no

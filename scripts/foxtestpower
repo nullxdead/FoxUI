@@ -1,0 +1,5 @@
+#!/bin/bash
+for a in CanSuspend CanPowerOff CanReboot; do
+ echo "$a"
+ busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "$a"
+done

@@ -1,0 +1,13 @@
+[Unit]
+Description=FoxOS direct session
+Requires=fox-power.service user@1000.service fox-seat.service
+Wants=fox-light.service fox-documents.service
+After=fox-power.service user@1000.service fox-seat.service
+StartLimitIntervalSec=120
+StartLimitBurst=2
+[Service]
+User=ubuntu
+ExecStartPre=/usr/bin/test -S /run/seatd.sock
+ExecStart=/home/ubuntu/FoxOS/scripts/foxdirect
+Restart=no
+TimeoutStopSec=8

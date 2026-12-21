@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Браузер
+Exec=/opt/teos-1.0.1/teos-browser --ozone-platform=wayland --enable-wayland-ime --wayland-text-input-version=3 %U
+Icon=web-browser
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;

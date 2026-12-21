@@ -1,0 +1,2 @@
+USB сообщает TB330FU Ubuntu dev gadget, hostname tb330xu, DT MT8786V/N mediatek,MT6768. Модификация по одному hostname не установлена. Ubuntu 24.04.5, 6.6.30-android15-8-gda510ce0fdcf-4k, DRM 1200×1920 90 Hz, Mali-G52 r1 Panfrost. Цифры частоты кадров не измерены.
+В исходнике /usr/local/sbin/tb330fu-touchd строка 67 вызывает pgrep -x gnome-shell. Не отключать GNOME. Перед портированием проверить PartOf, EVIOCGRAB и ориентацию uinput. Службы tb330fu-ttyGS0, usb-gadget, gpu, devd, touchd и tb330xu-stylusd оставлены.

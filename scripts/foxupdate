@@ -1,39 +1,113 @@
-#!/usr/bin/env python3
-import pathlib, urllib.request, json, hashlib, shutil, tempfile, subprocess, sys, datetime
-ROOT=pathlib.Path.home()/"FoxOS"
-BASE="https://raw.githubusercontent.com/nullxdead/FoxUI/main/"
+#!/usr/bin/python3
+"""FoxUI user-session updates. Never run this as root."""
+import fcntl,hashlib,json,os,re,subprocess as sp,sys,tempfile,time,urllib.request
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+STATE=Path.home()/'.local/state/foxui'
+REPO='nullxdead/FoxUI'
+ALLOWED=set("""
+shell/Main.qml apps/native.py apps/devices.py apps/teos.desktop
+framework/keyboard.py framework/pill.py framework/control.py framework/status.py
+framework/volume.py framework/gesture.py framework/guard.py framework/motion.py
+scripts/foxfield scripts/foxguard scripts/foxkey scripts/foxlock scripts/foxlaunch
+scripts/foxstate scripts/foxwallpapers scripts/foxdesk scripts/foxkeyboard scripts/foxpill scripts/foxstatus
+icons/foxboot.svg icons/devices.svg compositor/direct.conf
+""".split())
+def digest(b):return hashlib.sha256(b).hexdigest()
 def get(url):
-    with urllib.request.urlopen(url,timeout=30) as f: return f.read(4*1024*1024+1)
-def version():
-    p=ROOT/"foxui-version"
-    return p.read_text().strip() if p.exists() else "0"
-def main():
-    m=json.loads(get(BASE+"version.json"))
-    print("Installed:",version(),"Available:",m["version"])
-    if "--check" in sys.argv or version()==m["version"]: return
-    if "--apply" not in sys.argv: return
-    if not m["files"]: raise SystemExit("No release published")
-    allowed={"shell/Main.qml","framework/status.py","framework/pill.py","scripts/foxdesk","compositor/direct.conf","scripts/foxupdate"}
-    data={}
-    for path,digest in m["files"].items():
-        if path not in allowed: raise ValueError(path)
-        b=get(BASE+path)
-        if hashlib.sha256(b).hexdigest()!=digest: raise ValueError("Checksum mismatch: "+path)
-        if path.endswith(".py"): compile(b,path,"exec")
-        data[path]=b
-    backup=pathlib.Path.home()/("FoxUI-backup-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
-    backup.mkdir()
-    for path in data:
-        p=ROOT/path
-        if not p.is_file(): raise FileNotFoundError(p)
-        dest=backup/path; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(p,dest)
+    with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'FoxUI-Update'}),timeout=15) as r:
+        b=r.read(2097153)
+        if len(b)>2097152:raise ValueError('Файл слишком большой')
+        return b
+def number(v):
+    if not re.fullmatch(r'\d+\.\d+\.\d+',v):raise ValueError('Неверный номер версии')
+    return tuple(map(int,v.split('.')))
+def local():
+    p=ROOT/'foxui-version'
+    return p.read_text().strip() if p.is_file() else '0.0.0'
+def atomic(p,b,mode=0o644):
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:
+        f.write(b);f.flush();os.fsync(f.fileno());os.fchmod(f.fileno(),mode)
+    os.replace(f.name,p)
+def path(name):
+    if name not in ALLOWED|{'foxui-version'}:raise ValueError(name)
+    p=ROOT/name
+    if p.resolve()!=p:raise ValueError('Ссылка в пути '+name)
+    return p
+def backup(names):
+    dest=Path(tempfile.mkdtemp(prefix='backup-',dir=STATE))
+    meta={}
+    for n in names:
+        p=path(n)
+        if not p.exists():meta[n]=None;continue
+        data=p.read_bytes();meta[n]=[digest(data),p.stat().st_mode&0o777]
+        f=dest/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(data)
+    atomic(dest/'index.json',json.dumps(meta).encode())
+    return dest
+def restore(dest):
+    meta=json.loads((dest/'index.json').read_text())
+    for n,entry in meta.items():
+        path(n)
+        if entry and digest((dest/n).read_bytes())!=entry[0]:raise ValueError('Повреждена копия')
+    for n,entry in meta.items():
+        if entry:atomic(path(n),(dest/n).read_bytes(),entry[1])
+        else:path(n).unlink(missing_ok=True)
+def smoke():
+    with tempfile.TemporaryDirectory() as tmp:
+        env=dict(os.environ,QT_QPA_PLATFORM='offscreen',QT_QUICK_BACKEND='software',XDG_CONFIG_HOME=tmp)
+        env.pop('FOX_REQUIRE_GPU',None)
+        sp.run([ROOT/'bin/foxshell','--test'],env=env,cwd=ROOT,timeout=12,check=True,stdout=sp.DEVNULL)
+def install(files,version):
+    for n,data in files.items():
+        path(n)
+        if n.endswith('.py') or data.startswith(b'#!/usr/bin/python3'):compile(data,n,'exec')
+        if data.startswith(b'#!/bin/bash'):sp.run(['bash','-n'],input=data,check=True)
+    dest=backup([*files,'foxui-version'])
+    atomic(STATE/'pending',dest.name.encode())
     try:
-        for path,b in data.items():
-            p=ROOT/path; tmp=p.with_name(p.name+".new"); tmp.write_bytes(b); tmp.chmod(p.stat().st_mode & 0o777); tmp.replace(p)
-        (ROOT/"foxui-version").write_text(m["version"])
-    except Exception:
-        for path in data: shutil.copy2(backup/path,ROOT/path)
+        for n,b in files.items():atomic(path(n),b,0o755 if n.startswith('scripts/') else 0o644)
+        smoke()
+        atomic(path('foxui-version'),(version+'\n').encode())
+        atomic(STATE/'previous',dest.name.encode())
+    except BaseException:
+        restore(dest)
+        (STATE/'pending').unlink()
         raise
-    print("Installed. Backup:",backup)
-    print("Restart FoxUI to apply changes.")
-if __name__=="__main__": main()
+    (STATE/'pending').unlink()
+def recover(marker):
+    name=(STATE/marker).read_text()
+    if not re.fullmatch('backup-[A-Za-z0-9_-]+',name):raise ValueError('Некорректный путь копии')
+    restore(STATE/name)
+    (STATE/marker).unlink()
+def main():
+    if os.getuid()==0:raise ValueError('Запускайте обновления от пользователя FoxOS')
+    STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
+    lock=(STATE/'lock').open('a')
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if (STATE/'pending').exists():recover('pending')
+    if '--recover' in sys.argv:return
+    if '--rollback' in sys.argv:
+        recover('previous');print(json.dumps(dict(installed=local())));return
+    rev=json.loads(get('https://api.github.com/repos/'+REPO+'/commits/main'))['sha']
+    if not re.fullmatch('[0-9a-f]{40}',rev):raise ValueError('Неизвестная ревизия')
+    base='https://raw.githubusercontent.com/'+REPO+'/'+rev+'/'
+    m=json.loads(get(base+'version.json'))
+    version=m['version'];files=m['files']
+    if not files or not set(files)<=ALLOWED:raise ValueError('Неподдерживаемый состав обновления')
+    newer=number(version)>number(local())
+    if '--apply' in sys.argv and newer:
+        if set(m['runtime'])!={'foxshell','foxim','foxidle','foxkeys'}:raise ValueError('Неизвестная сборка')
+        for n,sha in m['runtime'].items():
+            if digest((ROOT/'bin'/n).read_bytes())!=sha:raise ValueError('Требуется совместимая сборка ARM64')
+        data={}
+        for n,sha in files.items():
+            p=path(n)
+            if p.exists() and digest(p.read_bytes())==sha:continue
+            b=get(base+n)
+            if digest(b)!=sha:raise ValueError('SHA-256 не совпал для '+n)
+            data[n]=b
+        install(data,version)
+    print(json.dumps(dict(installed=local(),available=version,newer=number(version)>number(local()),history=m.get('history',[]))))
+if __name__=='__main__':
+    try:main()
+    except Exception as e:sys.exit(str(e))

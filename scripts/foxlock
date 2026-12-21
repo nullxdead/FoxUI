@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+pid=$(cat "$XDG_RUNTIME_DIR/fox-guard.pid" 2>/dev/null || true)
+if [[ $pid =~ ^[1-9][0-9]+$ ]] && grep -aq '/framework/guard.py' "/proc/$pid/cmdline"; then
+    if [[ ${1:-} == toggle ]]; then kill -USR1 "$pid"; else kill -USR2 "$pid"; fi
+else
+    swaymsg 'output DSI-1 power on; exec foxguard --lock'
+fi

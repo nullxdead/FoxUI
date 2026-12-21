@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+cd "$HOME/FoxOS"
+[[ $(tty) == /dev/ttyGS0 && $(id -u) == 1000 ]]
+systemctl is-active --quiet gdm
+systemctl is-active --quiet tb330fu-ttyGS0
+sha256sum -c bin/SHA256SUMS
+echo '1c4df0e6ba800e37c70e2e02f6bb7a043cfa018b33f2ccaa70c6bc7a5eb5982c  vendor/seatd_0.8.0-1_arm64.deb' | sha256sum -c -
+tmp=$(mktemp -d)
+dpkg-deb -x vendor/seatd_0.8.0-1_arm64.deb "$tmp"
+sudo install -m755 "$tmp/usr/sbin/seatd" /run/fox-seatd
+sudo install -m644 services/fox-{test,watch,power,seat}.service /run/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start fox-power fox-seat
+sleep 1
+test -S /run/seatd.sock
+systemd-inhibit --list | grep -q FoxShell
+sudo systemctl start fox-watch
+sudo systemctl stop gdm
+sudo systemctl start fox-test
+sleep 5
+sudo systemctl is-active fox-test fox-watch fox-power
+pgrep -a -x foxshell

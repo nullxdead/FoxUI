@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Обновления
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp updates
+Icon=/home/ubuntu/FoxOS/icons/updates.svg
+Terminal=false
+Categories=Utility;

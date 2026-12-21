@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Терминал
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp term
+Icon=/home/ubuntu/FoxOS/icons/term.svg
+Terminal=false
+Categories=Utility;

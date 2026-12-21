@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+pid=$(cat "$XDG_RUNTIME_DIR/fox-keyboard.pid")
+[[ $pid =~ ^[0-9]+$ ]] && grep -aq '/framework/keyboard.py' "/proc/$pid/cmdline" || exit 0
+if [[ $1 == on ]]; then kill -USR1 "$pid"; else kill -USR2 "$pid"; fi

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Камера
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp camera
+Icon=/home/ubuntu/FoxOS/icons/camera.svg
+Terminal=false
+Categories=Utility;

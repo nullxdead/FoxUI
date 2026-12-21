@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Магазин
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp store
+Icon=/home/ubuntu/FoxOS/icons/store.svg
+Terminal=false
+Categories=Utility;

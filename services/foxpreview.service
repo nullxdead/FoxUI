@@ -1,0 +1,8 @@
+[Unit]
+Description=FoxOS nested Wayland preview
+StartLimitIntervalSec=120
+StartLimitBurst=2
+[Service]
+Type=simple
+ExecStart=%h/FoxOS/scripts/foxpreview
+Restart=no

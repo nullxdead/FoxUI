@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+import json,subprocess,sys,os
+name=sys.argv[1]
+key=os.path.basename(name).removesuffix('.desktop')
+app={'foxboot':'foxboot','teos':'teos-browser','telegram':'org.telegram.desktop','nm-connection-editor':'nm-connection-editor','org.codeberg.dnkl.foot':'foot'}.get(key,key)
+def find(node):
+    if (node.get('app_id') or '').lower()==app.lower():return node['id']
+    for n in node.get('nodes',[])+node.get('floating_nodes',[]):
+        hit=find(n)
+        if hit:return hit
+tree=json.loads(subprocess.check_output(['swaymsg','-rt','get_tree']))
+win=find(tree)
+if win:
+    os.execlp('foxdesk','foxdesk','focus',str(int(win)))
+if key=='foxboot':
+    if not os.access('/usr/local/bin/foxboot',os.X_OK):sys.exit('FoxBoot не установлен')
+    os.execlp('swaymsg','swaymsg','exec /usr/local/bin/foxboot')
+if key.startswith('fox-') and key[4:] in ('devices','photos','camera','calc','files','clock','music','updates','store','network','term','text','monitor'):
+    os.execlp('swaymsg','swaymsg','exec foxapp '+key[4:])
+if key=='telegram':os.execlp('flatpak','flatpak','run','org.telegram.desktop')
+if key=='nm-connection-editor':os.execlp('nm-connection-editor','nm-connection-editor')
+os.execlp('gio','gio','launch',name)

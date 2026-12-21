@@ -1,0 +1,16 @@
+[Unit]
+Description=FoxOS Pad speaker startup after Lenovo audio
+After=tb330fu-audio.service user@1000.service
+Wants=tb330fu-audio.service user@1000.service
+ConditionPathExists=!/var/lib/tb330fu/no-audio
+[Service]
+Type=oneshot
+User=ubuntu
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=LC_ALL=C
+ExecStart=/usr/local/lib/foxos/sound
+TimeoutStartSec=60
+Restart=no
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

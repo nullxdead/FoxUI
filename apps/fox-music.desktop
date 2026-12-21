@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Музыка
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp music
+Icon=/home/ubuntu/FoxOS/icons/music.svg
+Terminal=false
+Categories=Utility;

@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+case ${0##*/} in
+foxinfo) echo 'FoxOS Pad 1.0 Developer Preview • https://0xdead.lol/'; uname -a; tr '\0' ' ' </proc/device-tree/compatible; echo; cat /proc/asound/cards; cat /sys/class/power_supply/battery/capacity;;
+foxdisplay) cat /sys/class/drm/*/modes; sudo grep 'mode:' /sys/kernel/debug/dri/0/state; WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0} eglinfo -B 2>&1 | grep renderer;;
+foxaudio-repair)
+ if [[ ${1:-} == --restart ]]; then
+  test -c /dev/snd/pcmC0D0p && test -c /dev/snd/pcmC0D4c || exit 3
+  systemctl --user restart pipewire pipewire-pulse wireplumber
+  sleep 2
+ fi
+ aplay -l; arecord -l; alsaucm listcards || true; wpctl status;;
+foxupdate) sudo apt-get update; apt-get -s upgrade;;
+foxrepair) dpkg --audit; systemctl --failed; systemctl --user --failed; bin/foxshell --test;;
+foxsafe) test -n "${SWAYSOCK:-}"; swaymsg -t get_tree | grep -q foxshell || exit 3; swaymsg exit;;
+foxrestore)
+ d=${1:?укажите каталог копии}
+ cd "$d"; test -f verified
+ sha256sum -c SHA256SUMS
+ dest=$(mktemp -d /var/tmp/foxrestore.XXXXXX)
+ echo "$dest"
+ for a in config.tar extra.tar; do
+  if [[ -e $a ]]; then tar --acls --xattrs -xf "$a" -C "$dest"; fi
+ done;;
+foxhelp) echo 'foxinfo foxdisplay foxaudio-repair [--restart] foxrepair foxpreview foxsafe foxupdate (план) sudo foxbackup sudo foxrestore КАТАЛОГ (распаковка)' ;;
+esac

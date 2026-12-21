@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Галерея
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp photos
+Icon=/home/ubuntu/FoxOS/icons/photos.svg
+Terminal=false
+Categories=Utility;

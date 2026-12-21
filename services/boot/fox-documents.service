@@ -1,0 +1,15 @@
+[Unit]
+Description=Allow the FoxOS document portal to mount its file chooser
+After=tb330fu-devd.service
+PartOf=fox-test.service
+Before=fox-test.service
+ConditionPathExists=/dev/fuse
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/chown ubuntu /dev/fuse
+ExecStop=/usr/bin/chown root /dev/fuse
+
+[Install]
+WantedBy=fox-test.service

@@ -1,0 +1,14 @@
+[Unit]
+Description=FoxOS Pad session readiness and fallback
+After=systemd-user-sessions.service systemd-logind.service tb330fu-gpu.service tb330fu-touchd.service tb330xu-stylusd.service
+Wants=tb330fu-gpu.service tb330fu-touchd.service tb330xu-stylusd.service
+ConditionPathExists=!/etc/foxos-safe
+ConditionPathExists=!/run/fox-failed
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStart=/usr/local/lib/foxos/boot
+ExecStopPost=/usr/local/lib/foxos/fallback
+TimeoutStartSec=65
+TimeoutStopSec=18
+Restart=no

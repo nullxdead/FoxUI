@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Часы
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp clock
+Icon=/home/ubuntu/FoxOS/icons/clock.svg
+Terminal=false
+Categories=Utility;

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Редактор
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp text
+Icon=/home/ubuntu/FoxOS/icons/text.svg
+Terminal=false
+Categories=Utility;

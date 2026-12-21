@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+from pathlib import Path
+import subprocess as sp,sys,json,platform,shutil
+root=Path('/sys/class/backlight/tb330fu_bl')
+def read(p):
+    try:return Path(p).read_text().strip()
+    except OSError:return ''
+def cmd(*args):
+    try:return sp.check_output(args,timeout=2,stderr=sp.DEVNULL,text=True).strip()
+    except (OSError,sp.SubprocessError):return ''
+limit=int(read(root/'max_brightness') or 0)
+if len(sys.argv)==2:
+    assert limit and 5<=int(sys.argv[1])<=100
+    (root/'brightness').write_text(str(round(limit*int(sys.argv[1])/100)))
+    sys.exit()
+v=cmd('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+d=shutil.disk_usage('/')
+print(json.dumps(dict(orientation=read(Path.home()/".config/foxos/orientation") or "90",sensor=bool(read("/run/user/1000/fox-accelerometer")),volume=round(float(v.split()[1])*100) if v.startswith('Volume:') else -1,
+ muted='MUTED' in v,brightness=round(int(read(root/'brightness') or 0)*100/limit) if limit else -1,
+ wifi=cmd('nmcli','-g','GENERAL.CONNECTION','device','show','wlan0') or '—',
+ status=read('/sys/class/power_supply/battery/status'),kernel=platform.release(),
+ space=f'{d.free/2**30:.1f} ГБ из {d.total/2**30:.1f} ГБ')))

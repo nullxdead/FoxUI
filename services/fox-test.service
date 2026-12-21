@@ -1,0 +1,11 @@
+[Unit]
+Description=FoxOS direct session
+Requires=fox-power.service user@1000.service fox-seat.service
+After=user@1000.service fox-seat.service
+StartLimitIntervalSec=120
+StartLimitBurst=2
+[Service]
+User=ubuntu
+ExecStart=/home/ubuntu/FoxOS/scripts/foxdirect
+Restart=no
+TimeoutStopSec=8

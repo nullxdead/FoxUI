@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Калькулятор
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp calc
+Icon=/home/ubuntu/FoxOS/icons/calc.svg
+Terminal=false
+Categories=Utility;

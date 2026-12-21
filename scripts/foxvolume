@@ -1,0 +1,4 @@
+#!/bin/bash
+lib=$HOME/FoxOS/vendor/usr/lib/aarch64-linux-gnu
+export GI_TYPELIB_PATH=$lib/girepository-1.0 LD_LIBRARY_PATH=$lib GDK_BACKEND=wayland
+exec python3 "$HOME/FoxOS/framework/volume.py"

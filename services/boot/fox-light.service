@@ -1,0 +1,11 @@
+[Unit]
+Description=FoxOS tablet backlight access
+After=tb330fu-devd.service
+PartOf=fox-test.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/chgrp ubuntu /sys/class/backlight/tb330fu_bl/brightness
+ExecStart=/usr/bin/chmod 0664 /sys/class/backlight/tb330fu_bl/brightness
+ExecStop=/usr/bin/chmod 0644 /sys/class/backlight/tb330fu_bl/brightness
+ExecStop=/usr/bin/chgrp root /sys/class/backlight/tb330fu_bl/brightness

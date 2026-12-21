@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$(readlink -f "$0")")/.."
+export PATH="$PWD/bin:$PWD/scripts:$PATH"
+export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+export WLR_BACKENDS=wayland QT_QPA_PLATFORM=wayland FOX_REQUIRE_GPU=1 QSG_RHI_BACKEND=opengl
+unset SWAYSOCK
+exec sway -c "$PWD/compositor/sway.conf"

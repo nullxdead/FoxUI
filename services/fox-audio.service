@@ -1,0 +1,7 @@
+[Unit]
+Description=Retry PipeWire after Lenovo PCM enumeration
+ConditionPathExists=/dev/snd/pcmC0D0p
+ConditionPathExists=/dev/snd/pcmC0D4c
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c 'systemctl --user is-active --quiet pipewire.service || systemctl --user restart pipewire pipewire-pulse wireplumber'

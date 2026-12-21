@@ -1,0 +1,28 @@
+#!/usr/bin/python3
+"""Install this user's FoxOS collection for GNOME without altering FoxUI."""
+from pathlib import Path
+from gi.repository import Gio
+import os,shutil,json,sys
+root=Path(__file__).resolve().parents[1]/'assets'
+dest=Path(os.getenv('XDG_DATA_HOME',Path.home()/'.local/share'))/'backgrounds'
+dest.mkdir(parents=True,exist_ok=True)
+cfg=Path.home()/'.config/foxos/gnome-wallpaper-backup.json'
+settings=Gio.Settings.new('org.gnome.desktop.background')
+keys=['picture-uri','picture-uri-dark','picture-options']
+if '--restore' in sys.argv:
+    values=json.loads(cfg.read_text())
+else:
+    cfg.parent.mkdir(parents=True,exist_ok=True)
+    if not cfg.exists():cfg.write_text(json.dumps({k:settings.get_string(k) for k in keys}))
+    for p in [*root.glob('*.png'),*(root/'wallpapers').glob('*.png')]:
+        if p.name.startswith(".") or not p.is_file():continue
+        shutil.copyfile(p,dest/('FoxOS-'+p.name))
+    values=dict(zip(keys,[(dest/'FoxOS-dawn.png').as_uri(),(dest/'FoxOS-foxos.png').as_uri(),'zoom']))
+settings.delay()
+for k in keys:
+    if not settings.set_string(k,values[k]):raise SystemExit(k)
+settings.apply()
+Gio.Settings.sync()
+for k in keys:
+    if settings.get_string(k)!=values[k]:raise SystemExit(k)
+    print(k,values[k])

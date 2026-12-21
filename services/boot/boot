@@ -1,0 +1,31 @@
+#!/bin/bash
+set -uo pipefail
+healthy(){
+  systemctl is-active -q fox-test || return 1
+  systemctl is-active -q fox-power || return 1
+  systemctl is-active -q tb330fu-touchd || return 1
+  local sock
+  for sock in /run/user/1000/sway-ipc.1000.*.sock; do
+    [[ -S $sock ]] || continue
+    client=(timeout 3 runuser -u ubuntu -- swaymsg -s "$sock" -rt)
+    "${client[@]}" get_tree | grep '"app_id": "foxshell"' >/dev/null || continue
+    "${client[@]}" get_outputs | grep '"name": "DSI-1"' >/dev/null || continue
+    "${client[@]}" get_inputs | grep 'tb330fu touchscreen' >/dev/null && return 0
+  done
+  return 1
+}
+if [[ ${1:-} == --check ]]; then healthy; exit $?; fi
+systemctl start fox-seat fox-power || exit 1
+for n in {1..40}; do [[ -S /run/seatd.sock && -e /dev/dri/renderD128 ]] && break; sleep .25; done
+systemctl start fox-test || exit 1
+for n in {1..38}; do
+  if healthy; then
+    touch /run/fox-ready
+    systemd-notify --ready --status="FoxShell on DSI-1, touch ready" || exit 1
+    while sleep 12; do
+      healthy || { sleep 5; healthy || exit 1; }
+    done
+  fi
+  sleep 1
+done
+exit 1

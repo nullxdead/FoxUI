@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Файлы
+Type=Application
+Exec=/home/ubuntu/FoxOS/scripts/foxapp files
+Icon=/home/ubuntu/FoxOS/icons/files.svg
+Terminal=false
+Categories=Utility;
