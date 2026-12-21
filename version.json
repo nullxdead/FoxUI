@@ -1,6 +1,7 @@
 {
-  "version": "3.3.2",
+  "version": "3.3.3",
   "history": [
+    "3.3.3 · Дополнительные горячие клавиши физической клавиатуры. Перезапустите сеанс FoxUI.",
     "3.3.2  ·  Физическая клавиатура, Alt+Shift (EN/RU/UA), ввод PIN и индикатор языка. Перезапустите сеанс FoxUI.",
     "3.3.1  ·  Автоперезапуск оболочки после обновления и сбоя. При первой установке перезапустите сеанс FoxUI.",
     "3.3.0  ·  PIN, анимация и звук разблокировки. Встроенный FoxBoot, автоустановка Vesktop с Vencord и новые ярлыки.",
@@ -17,7 +18,7 @@
     "apps/devices.py": "176e4481998c11d0a4b4ff2d7e62ed378c91786e818d26cd1395d09def54d443",
     "apps/native.py": "682d98f6f79af0604d7bee9f922b9a77c241a55da9f9b83eb47f045170758d8a",
     "apps/teos.desktop": "1bc5fe6d4f5c1dcf2bbd70905a95bf7bb51b2604889838516af4ba3c6dcb2a09",
-    "compositor/direct.conf": "5df18eb2e9dc245c6812606805ee4f41e7a77ce6d08f461afb54c1c8200dec02",
+    "compositor/direct.conf": "e2185dd6ab3cfd307771665eb1ea9173163fdf8cc5de7d46ade5312c946f3638",
     "framework/control.py": "2acf5e2821669b0345ac7e2aa17636489417ca7f1b196bf854244ff5672a50ee",
     "framework/gesture.py": "e0ac9669dbd16560b95e7f82aae39ab33fd6f07df6f85749228338a1d73ab078",
     "framework/guard.py": "1d49422198df15f0d0ec03f6e67a0c3ad5c3df11d54a4a93ffd40fe67ad20f14",
