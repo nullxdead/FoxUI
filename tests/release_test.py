@@ -9,6 +9,30 @@ sys.path.insert(0,str(root/'apps'))
 from devices import ScreenPin
 
 class Release(unittest.TestCase):
+    def test_physical_keys(self):
+        from devices import keyboards,send_pin
+        from types import SimpleNamespace
+        from gi.repository import Gdk
+        typed=[]
+        pad=SimpleNamespace(input_pin=lambda _,key:typed.append(key))
+        for key in (Gdk.KEY_0,Gdk.KEY_KP_5,Gdk.KEY_BackSpace,Gdk.KEY_a,Gdk.KEY_Escape):
+            send_pin(pad,Gdk.keyval_name(key))
+        self.assertEqual(typed,['0','5','⌫','Назад'])
+        with tempfile.TemporaryDirectory() as folder:
+            base=Path(folder)
+            dev=base/'event12/device'
+            (dev/'capabilities').mkdir(parents=True)
+            (dev/'id').mkdir()
+            (dev/'id/vendor').write_text('046d')
+            (dev/'id/product').write_text('c31c')
+            keys=dev/'capabilities/key'
+            keys.write_text('8000 10000000000000 0')
+            self.assertFalse(keyboards(base))
+            keys.write_text('1 '+format(sum(1<<n for n in (30,44,28,57)),'x'))
+            self.assertEqual(keyboards(base),{(0x046d,0xc31c)})
+            keys.unlink()
+            self.assertFalse(keyboards(base))
+
     def test_pin(self):
         with tempfile.TemporaryDirectory() as folder:
             pin=ScreenPin(Path(folder))

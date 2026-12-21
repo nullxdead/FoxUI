@@ -95,6 +95,11 @@ def status_icon(name):
     indicators.pack_start(img,False,False,0)
     return img
 
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'apps'))
+from devices import keyboards
+layout_label=label('')
+indicators.pack_start(layout_label,False,False,0)
 bt_icon=status_icon("bluetooth-disabled-symbolic")
 wifi_icon=status_icon("network-wireless-offline-symbolic")
 bat_icon=status_icon("battery-good-symbolic")
@@ -289,6 +294,30 @@ bus.register_object('/org/freedesktop/Notifications',interface,method,None,None)
 Gio.bus_own_name_on_connection(bus,'org.freedesktop.Notifications',Gio.BusNameOwnerFlags.NONE,None,None)
 bar.show_all();update();redraw()
 GLib.timeout_add_seconds(15,update)
+def update_layout(device=None):
+    try:
+        ids=keyboards()
+        if device is None:
+            inputs=json.loads(sp.check_output(['swaymsg','-rt','get_inputs'],timeout=2))
+        else:inputs=[device]
+        for item in inputs:
+            if item.get('type')!='keyboard' or (item.get('vendor'),item.get('product')) not in ids:continue
+            index=item.get('xkb_active_layout_index')
+            if index in (0,1,2):
+                GLib.idle_add(layout_label.set_text,('EN','RU','UA')[index])
+                return
+        if device is None:GLib.idle_add(layout_label.set_text,'')
+    except (OSError,ValueError,sp.SubprocessError):pass
+
+def input_events():
+    with sp.Popen(['swaymsg','-mrt','subscribe','["input"]'],stdout=sp.PIPE,text=True) as stream:
+        update_layout()
+        for line in stream.stdout:
+            event=json.loads(line)
+            if event.get('change')=='xkb_layout':update_layout(event.get('input'))
+            elif event.get('change') in ('added','removed','xkb_keymap'):update_layout()
+
+threading.Thread(target=input_events,daemon=True).start()
 threading.Thread(target=watch,daemon=True).start()
 (run/"fox-status.pid").write_text(str(os.getpid()))
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGHUP,lambda:(sheet.hide(),toast.hide(),True)[2])

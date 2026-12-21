@@ -32,7 +32,7 @@ Gtk.StyleContext.add_provider_for_screen(w.get_screen(),css,800)
 events=Gtk.EventBox(visible_window=False,above_child=True)
 import threading
 sys.path.insert(0,str(root/'apps'))
-from devices import ScreenPin,keypad
+from devices import ScreenPin,keypad,pin_key,send_pin
 pin=ScreenPin(conf)
 stack=Gtk.Stack()
 stack.set_transition_type(Gtk.StackTransitionType.SLIDE_UP_DOWN)
@@ -165,6 +165,24 @@ def cover(dark):
     return True
 def toggle():
     return cover(not asleep)
+def hardware_key(_,event):
+    if not stamp.exists():return False
+    name=Gdk.keyval_name(event.keyval) or ''
+    if name.startswith('XF86'):return False
+    if asleep:
+        cover(False)
+        return True
+    if time.monotonic()<ready:return True
+    if stack.get_visible_child()==pad:
+        return send_pin(pad.get_children()[0],name)
+    if name in ('Return','KP_Enter','space','Up'):
+        request_unlock()
+    elif pin.enabled() and pin_key(name) in tuple('0123456789'):
+        request_unlock()
+        send_pin(pad.get_children()[0],name)
+    return True
+
+w.connect('key-press-event',hardware_key)
 def gesture(_,ev):
     global start
     E=Gdk.EventType

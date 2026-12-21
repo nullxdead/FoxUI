@@ -3,6 +3,18 @@ import gi,subprocess,os,threading,json,time
 gi.require_version('Gtk','3.0')
 gi.require_version('GtkLayerShell','0.1')
 from gi.repository import Gtk,Gdk,GLib,GtkLayerShell as Layer
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'apps'))
+from devices import keyboards
+hide_touch=False
+def check_hardware():
+    global hide_touch
+    hidden=bool(keyboards()) and not (Path.home()/'.config/foxos/keep-touch-keyboard').exists()
+    if hidden!=hide_touch:
+        hide_touch=hidden
+        schedule()
+    return True
 w=Gtk.Window()
 Layer.init_for_window(w)
 Layer.set_layer(w,Layer.Layer.TOP)
@@ -149,7 +161,7 @@ def refresh():
     global pending
     pending=0
     visible=(current in ('foot','fox-term') or (shell_focus if current=='foxshell' else im_active))
-    if os.path.exists(os.environ['XDG_RUNTIME_DIR']+'/fox-locked'):visible=False
+    if hide_touch or os.path.exists(os.environ['XDG_RUNTIME_DIR']+'/fox-locked'):visible=False
     if shown!=visible:draw(visible)
     return False
 
@@ -184,7 +196,8 @@ def windows():
 def shell_event(active):
     schedule(focused() or '',None,active)
     return True
-from pathlib import Path
+check_hardware()
+GLib.timeout_add_seconds(2,check_hardware)
 (Path(os.environ['XDG_RUNTIME_DIR'])/'fox-keyboard.pid').write_text(str(os.getpid()))
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR1,lambda:shell_event(True))
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,lambda:shell_event(False))

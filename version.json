@@ -1,6 +1,7 @@
 {
-  "version": "3.3.1",
+  "version": "3.3.2",
   "history": [
+    "3.3.2  ·  Физическая клавиатура, Alt+Shift (EN/RU/UA), ввод PIN и индикатор языка. Перезапустите сеанс FoxUI.",
     "3.3.1  ·  Автоперезапуск оболочки после обновления и сбоя. При первой установке перезапустите сеанс FoxUI.",
     "3.3.0  ·  PIN, анимация и звук разблокировки. Встроенный FoxBoot, автоустановка Vesktop с Vencord и новые ярлыки.",
     "3.1.0  ·  Единая клавиатура, фиксированная навигация, свайп для разблокировки, FoxBoot и управление устройствами.",
@@ -13,17 +14,17 @@
     "foxkeys": "8a3ce82e785bbefc0c94ca46cf32fc29c3d0776fca542877c90ff9e3f8e3f545"
   },
   "files": {
-    "apps/devices.py": "44dc68f854e36d4add89bec5b94348e758116693a8b5b2d18425daa65f2cbc41",
+    "apps/devices.py": "176e4481998c11d0a4b4ff2d7e62ed378c91786e818d26cd1395d09def54d443",
     "apps/native.py": "682d98f6f79af0604d7bee9f922b9a77c241a55da9f9b83eb47f045170758d8a",
     "apps/teos.desktop": "1bc5fe6d4f5c1dcf2bbd70905a95bf7bb51b2604889838516af4ba3c6dcb2a09",
-    "compositor/direct.conf": "ff12536a65a76ef7627eacb3eb2e8d2174e91abd96876a6c8a0e344919de1924",
+    "compositor/direct.conf": "5df18eb2e9dc245c6812606805ee4f41e7a77ce6d08f461afb54c1c8200dec02",
     "framework/control.py": "2acf5e2821669b0345ac7e2aa17636489417ca7f1b196bf854244ff5672a50ee",
     "framework/gesture.py": "e0ac9669dbd16560b95e7f82aae39ab33fd6f07df6f85749228338a1d73ab078",
-    "framework/guard.py": "895cca716b90c45fe24fd6eac4877b806a3bbf654360130962de285827e78a40",
-    "framework/keyboard.py": "7483c3d5edd2dad53acc0a30b9b25cef715bda4ad0b54525e48d033095c6ea06",
+    "framework/guard.py": "1d49422198df15f0d0ec03f6e67a0c3ad5c3df11d54a4a93ffd40fe67ad20f14",
+    "framework/keyboard.py": "4cb3676d8623c21b51c4e4cbe511e138937f628f5383223af766df70c8cc829a",
     "framework/motion.py": "6234f31298b87ca1678cc927dd70460b4f10891929326a839e36f2990602d878",
     "framework/pill.py": "318751b749253b58009776e1409d22dacdb380fde50ed98d32c0cfe021c2fa3b",
-    "framework/status.py": "9d5c85170dbca9d71a1d5e0cb327b535499043ce92d2314dee780f1bb8de5534",
+    "framework/status.py": "5c9ec3dea641fe921ffa96c05a56dba4646b717be572e627dd6b4cad5a22f094",
     "framework/volume.py": "5430aaa270dd2bcf9caaf808e9d336ffdbb667ecc8ed14b56626ca15d23cdb3e",
     "icons/devices.svg": "019cded3990671c2afd199fedbe41a1a30e82eee1b0dcae02808c4800192300c",
     "icons/foxboot.svg": "387da5c7e1afb4e4fc6997ca7cb3ceab8746ecf0ca8624bbd29cfdf30b933e37",

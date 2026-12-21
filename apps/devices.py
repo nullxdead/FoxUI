@@ -1,9 +1,31 @@
 """Touch controls for the current user's hardware and display policy."""
 import sys,os,subprocess as sp,signal,re,json,threading
 from pathlib import Path
-from gi.repository import Gtk,GLib
+from gi.repository import Gtk,GLib,Gdk
 
 import hashlib,hmac,tempfile,time,fcntl
+
+def keyboards(base=Path('/sys/class/input')):
+    """Match actual evdev typing devices, excluding power keys and Wayland IMs."""
+    result=set()
+    for dev in base.glob('event*/device'):
+        try:
+            # The last Linux capability word contains A, Z, Enter and Space.
+            bits=int((dev/'capabilities/key').read_text().split()[-1],16)
+            if not all(bits & (1<<key) for key in (30,44,28,57)):continue
+            result.add(tuple(int((dev/'id'/part).read_text(),16) for part in ('vendor','product')))
+        except (OSError,ValueError,IndexError):continue
+    return result
+
+def pin_key(name):
+    if name.startswith('KP_'):name=name[3:]
+    if name in tuple('0123456789'):return name
+    return {'BackSpace':'⌫','Escape':'Назад'}.get(name)
+
+def send_pin(grid,name):
+    key=pin_key(name)
+    if key is not None:grid.input_pin(None,key)
+    return True
 
 class ScreenPin:
     def __init__(self,folder):
@@ -66,6 +88,7 @@ def keypad(prompt,submit,cancel):
         b.connect('clicked',press,key)
         grid.attach(b,i%3,2+i//3,1,1)
     press(None,'⌫')
+    grid.input_pin=press
     return grid
 
 def configure_pin(parent,pin,remove):
@@ -95,7 +118,9 @@ def configure_pin(parent,pin,remove):
             return 'Не совпадает. Введите новый PIN'
         pin.save(value)
         finish()
-    dialog.get_content_area().add(keypad('Текущий PIN' if previous is not None else 'Новый PIN из 6 цифр',submit,finish))
+    grid=keypad('Текущий PIN' if previous is not None else 'Новый PIN из 6 цифр',submit,finish)
+    dialog.get_content_area().add(grid)
+    dialog.connect('key-press-event',lambda _,event:send_pin(grid,Gdk.keyval_name(event.keyval) or ''))
     dialog.show_all()
     dialog.run()
     dialog.destroy()
@@ -145,6 +170,9 @@ def build(bar,body,box,fill,card,label,button,scroll,clear,message,render):
             rows.add(button(title+('  ·  Выкл' if flag.exists() else '  ·  Вкл'),toggle))
         option('silent-unlock','Звук разблокировки')
         option('no-motion','Анимация разблокировки')
+        rows.add(label('Физическая клавиатура','heading'))
+        rows.add(label(('Подключена' if keyboards() else 'Не обнаружена')+'  ·  Alt + Shift    EN / RU / UA','sub'))
+        option('keep-touch-keyboard','Скрывать экранную при подключении')
         dest=settings/'idle'
         selected=dest.read_text().strip() if dest.exists() else '300'
         rows.add(label('Выключать экран при бездействии','heading'))

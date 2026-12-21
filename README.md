@@ -14,6 +14,12 @@ FoxBoot selects the next session using /etc/foxos-safe on tablets configured as 
 
 Set an optional six-digit PIN in Устройства → Экран и блокировка. After a swipe, use the on-screen keypad. Five failed entries trigger a 30-second pause. Change or disable the PIN with the current code. Unlock sound uses pw-play, paplay or aplay. **This is a shell curtain, not an OS authentication boundary.** It does not use PAM or a Wayland session lock. Other sessions, compositor shortcuts, shell failure or access to the user account can bypass it. Rolling back to 3.1 disables PIN enforcement. The power key switches off the display while keeping the OS running. Deep suspend is disabled. Hardware support depends on the tablet kernel. The test kernel exposes no built-in V4L2 camera or usable accelerometer.
 
+### Physical keyboards
+
+For USB and paired Bluetooth keyboards, use Alt+Shift to cycle EN → RU → UA. Super+L locks the screen and Super+F opens Files. Press Enter or Space to raise the curtain, or start typing your PIN directly. Use Backspace to correct digits and Escape to return to the clock. The sixth digit submits automatically. With the display off, the first key wakes the screen.
+
+The on-screen keyboard hides when a typing device is detected. To keep both keyboards, turn off «Скрывать экранную при подключении» under Устройства → Экран и блокировка. Restart the entire FoxUI session once after installing 3.3.2 to reload Sway, keyboard, status and guard.
+
 ## Build on ARM64
 
 Use the Qt dependencies in [tests/build.Dockerfile](tests/build.Dockerfile). The Wayland helpers also need Meson, Ninja, GCC, pkg-config, wayland-scanner, wayland-protocols and the development headers for Wayland, Cairo, xkbcommon and PAM.
