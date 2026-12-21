@@ -62,9 +62,12 @@ class ScreenPin:
             return ok
 
 def keypad(prompt,submit,cancel):
-    grid=Gtk.Grid(column_spacing=8,row_spacing=6,halign=Gtk.Align.CENTER)
+    grid=Gtk.Grid(column_spacing=10,row_spacing=10,halign=Gtk.Align.CENTER)
+    grid.set_margin_top(10); grid.set_margin_bottom(10)
     title=Gtk.Label(label=prompt)
+    title.set_margin_bottom(6)
     dots=Gtk.Label()
+    dots.set_margin_bottom(10)
     grid.attach(title,0,0,3,1)
     grid.attach(dots,0,1,3,1)
     code=''
@@ -84,7 +87,7 @@ def keypad(prompt,submit,cancel):
         dots.set_text('  '.join('●'*len(code)+'○'*(6-len(code))))
     for i,key in enumerate([*'123456789','Назад','0','⌫']):
         b=Gtk.Button(label=key)
-        b.set_size_request(90,54)
+        b.set_size_request(92,58)
         b.connect('clicked',press,key)
         grid.attach(b,i%3,2+i//3,1,1)
     press(None,'⌫')

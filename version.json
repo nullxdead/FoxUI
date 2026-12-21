@@ -1,6 +1,7 @@
 {
-  "version": "3.5.1",
+  "version": "3.6.0",
   "history": [
+    "3.6.0  ·  Редизайн оболочки FoxUI: главный экран, док, статус-бар, уведомления, быстрые настройки, экран блокировки, клавиатура и настройки. Улучшены анимации, ориентация и тач-управление. Перезапустите сеанс FoxUI после установки.",
     "3.5.1 · Fixed supervisor checksum.",
     "3.5.0  ·  Автоперезапуск FoxShell и фоновых служб после обновления, перезагрузка Sway при изменении конфига, новый FoxBoot, иконки Lucide, улучшенная поддержка физической клавиатуры и окон. Перезапустите сеанс FoxUI после установки.",
     "3.3.3 · Дополнительные горячие клавиши физической клавиатуры. Перезапустите сеанс FoxUI.",
@@ -17,17 +18,17 @@
     "foxkeys": "8a3ce82e785bbefc0c94ca46cf32fc29c3d0776fca542877c90ff9e3f8e3f545"
   },
   "files": {
-    "apps/devices.py": "176e4481998c11d0a4b4ff2d7e62ed378c91786e818d26cd1395d09def54d443",
+    "apps/devices.py": "1030f807eaa2cc6225c550cca922c66126c8095228835f5011e73d926b560041",
     "apps/native.py": "5efaaf264f705b23f8ea6f53c16549d8f92ffe6e5bf09118ef8dea4a27ecec8a",
     "apps/teos.desktop": "1bc5fe6d4f5c1dcf2bbd70905a95bf7bb51b2604889838516af4ba3c6dcb2a09",
     "compositor/direct.conf": "bbea8098446dd177930376397453419fce0b7c0adca6c40d2f715d37ec20c211",
-    "framework/control.py": "2acf5e2821669b0345ac7e2aa17636489417ca7f1b196bf854244ff5672a50ee",
+    "framework/control.py": "24e606fc807cbac727f2329615cebb1de8c29771f6b1e1e790da90204b2260ee",
     "framework/gesture.py": "e0ac9669dbd16560b95e7f82aae39ab33fd6f07df6f85749228338a1d73ab078",
-    "framework/guard.py": "1d49422198df15f0d0ec03f6e67a0c3ad5c3df11d54a4a93ffd40fe67ad20f14",
-    "framework/keyboard.py": "3d30ff16fd4a629ba7fb6a28651f55c9e8d623f856db929499b2c71dd6776352",
-    "framework/motion.py": "6234f31298b87ca1678cc927dd70460b4f10891929326a839e36f2990602d878",
-    "framework/pill.py": "056db50523649a1023e3601bed684fe4dc1b10e7374950700ea496cc7a25c0e9",
-    "framework/status.py": "245150d9e975218023f54965db5a40eda2883dbfdfe777609287d04be9ca4383",
+    "framework/guard.py": "4f8e572b506a45256ccbb207a41fd09b0d74628a3f086d6e64cc0456133d4c2c",
+    "framework/keyboard.py": "d6b4b2a9869fdcd9f4ffa404e2e775111a17d76e8448c8f38b521185456905ca",
+    "framework/motion.py": "dee500ad9e847b48d62ca629fc3bf8fb09858ddeb43bd9f2a3c1c2866562339c",
+    "framework/pill.py": "6f8b048166ee3440ecf9a0adbbeb88ec1843fd4e9b089295b90e6ea33013b9e4",
+    "framework/status.py": "4a0642cc990d77efa8fb3ac7cd7d6975faf4c44b9a74037afb63819b2841e3b0",
     "framework/volume.py": "5430aaa270dd2bcf9caaf808e9d336ffdbb667ecc8ed14b56626ca15d23cdb3e",
     "icons/devices.svg": "78f3dff58ca47866f5b207188622ebaca85055050685258ae1a295485dc3bccc",
     "icons/foxboot.svg": "5dc905ebee6d8a15cf0b5cba064b3c9fc09b4561a7bc2a7187d4dc814fba76e9",
@@ -42,9 +43,10 @@
     "scripts/foxstate": "ab3409e18964034206a788cb2563d142a191340b14fbdc2581ea52d671649530",
     "scripts/foxstatus": "2d4c7f3874ba535418fc6c1fe92509cef3f3c92702bc41976c32d959db56afb8",
     "scripts/foxwallpapers": "a9381a3bd3c516ee8832613ee16488cbb4ed6ca46efcdd0d6192e48941a089a7",
-    "shell/Main.qml": "fdc73645343a3c02a2247a184e192a84f9005976624a3b89ad3cd82ede137b42"
+    "shell/Main.qml": "db8661fb81e48ab7dc0cbca8c35bd9817ce2f6de48ea5c2e931043358f3b0fbf"
   },
   "extra_files": {
+    "compositor/sway.conf": "d7af33580027bf51d984fc9d156e2918416754012816480a11cf900af3f844c2",
     "icons/calc.svg": "c667bd0bf80ec0682a2c5065630fee8d0d7a52f40c99ad9321365a1efc323510",
     "icons/camera.svg": "6ee9adfe81040cc8711e9665db634bf68daaa8775544bbf06a0246ce62a96fd1",
     "icons/clock.svg": "19ed099e0ba4a848c2cb4a874ac2677997dce34bf8ad971050666758d8c3d99e",
@@ -78,7 +80,6 @@
     "icons/updates.svg": "11f6ab2492d52adc558f870800cdb905a12c18afedd362ed676082f2f6c3f032",
     "icons/web.svg": "1d86a779289fd44f47536aa357a0d1ee22a96331f91c0a757b2338508bcf0695",
     "icons/windows.svg": "a03a335cbf9e7864f2f3529a169060ed5fd41d1fd451908efa193900e9cde1aa",
-    "scripts/foxupdate": "8935021e5c06d4e02141ce8ba5ca513bc6af968af8910c97a101e3334d96810e",
-    "compositor/sway.conf": "d7af33580027bf51d984fc9d156e2918416754012816480a11cf900af3f844c2"
+    "scripts/foxupdate": "8935021e5c06d4e02141ce8ba5ca513bc6af968af8910c97a101e3334d96810e"
   }
 }

@@ -2,14 +2,16 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 ApplicationWindow {
- id:w; visible:true; width:600;height:880; title:"FoxOS Pad"
+ id:w; visible:true; width:600;height:880; title:"FoxOS Pad"; color:"transparent"
+ property bool compact: width < 760
+ property bool portrait: height >= width
  component Soft:Button {
   id:b
-  implicitHeight:48;implicitWidth:Math.max(70,contentItem.implicitWidth+32)
-  scale:down?.92:1
-  Behavior on scale{NumberAnimation{duration:110}}
-  background:Rectangle{radius:15;color:b.down||b.highlighted?"#7168de":w.dark?"#343844":"#e4dcfa";Behavior on color{ColorAnimation{duration:120}}}
-  contentItem:Text{text:b.text;elide:Text.ElideRight;color:b.down||b.highlighted?"white":w.ink;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;font.pixelSize:16;font.weight:Font.Medium}
+  implicitHeight:44;implicitWidth:Math.max(72,contentItem.implicitWidth+30)
+  scale:down?.97:1
+  Behavior on scale{NumberAnimation{duration:90;easing.type:Easing.OutCubic}}
+  background:Rectangle{radius:14;color:b.down?"#7a66e8":b.highlighted?"#6f5ae0":w.dark?"#343846":"#ece8f7";border.color:b.highlighted?"transparent":w.dark?"#454a5a":"#d8d2e8";border.width:b.highlighted?0:1;Behavior on color{ColorAnimation{duration:120}}}
+  contentItem:Text{text:b.text;elide:Text.ElideRight;color:b.down||b.highlighted?"white":w.ink;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;font.pixelSize:14;font.weight:Font.Medium}
  }
  property var order:initialOrder()
  function initialOrder(){
@@ -34,11 +36,14 @@ ApplicationWindow {
  property string vesIcon:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x2="0.9" y2="1"><stop stop-color="#8f85ff"/><stop offset="1" stop-color="#4936b9"/></linearGradient></defs><rect width="128" height="128" rx="31" fill="url(#g)"/><path fill="#fff" d="M25 33h20l19 43 19-43h20L75 94H53z"/><circle cx="94" cy="87" r="10" fill="#8fffdc"/></svg>')
  function art(i){if(i===19)return vesIcon;return i>=builtins.length?entries[i][0]:Qt.resolvedUrl("../icons/"+entries[i][0]+".svg")}
  function edit(i){if(i>=0&&i!==12&&i!==13){menu.app=i;menu.open()}}
- Popup{id:menu;property int app:0;anchors.centerIn:parent;modal:true;padding:16;width:Math.min(316,w.width-20)
-  background:Tile{}
-  contentItem:ColumnLayout{spacing:9
-   Label{Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;text:w.entries[menu.app][1];color:w.ink;font.pixelSize:19;font.bold:true;Layout.bottomMargin:8}
-   Soft{Layout.fillWidth:true;text:w.order.includes(menu.app)?"Убрать со стола":"На рабочий стол"
+ Popup{id:menu;property int app:0;anchors.centerIn:parent;modal:true;padding:18;width:Math.min(340,w.width-28);dim:true
+  Overlay.modal:Rectangle{color:"#6610151f"}
+  enter:Transition{NumberAnimation{property:"opacity";from:0;to:1;duration:140} NumberAnimation{property:"scale";from:.96;to:1;duration:180;easing.type:Easing.OutCubic}}
+  exit:Transition{NumberAnimation{property:"opacity";from:1;to:0;duration:110}}
+  background:Rectangle{radius:24;color:w.dark?"#242834":"#f7f5fb";border.color:w.dark?"#3a3f4d":"#ded8ea"}
+  contentItem:ColumnLayout{spacing:10
+   Label{Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;text:w.entries[menu.app][1];color:w.ink;font.pixelSize:20;font.weight:Font.DemiBold;Layout.bottomMargin:6}
+   Soft{Layout.fillWidth:true;text:w.order.includes(menu.app)?"Убрать с рабочего стола":"Добавить на рабочий стол"
     onClicked:{let i=menu.app;menu.close();w.order=w.order.includes(i)?w.order.filter(n=>n!==i):w.order.concat([i]);w.persist(false);w.page=0}}
    Soft{Layout.fillWidth:true;text:w.pinned.includes(menu.app)?"Убрать из дока":"Закрепить в доке"
     onClicked:{let i=menu.app;menu.close();let a=w.pinned.slice(0,-2);w.pinned=(a.includes(i)?a.filter(n=>n!==i):a.slice(0,5).concat([i])).concat([12,13]);w.persist(true)}}
@@ -54,7 +59,7 @@ ApplicationWindow {
  property bool fromDock:false
  property string level:host.battery()
  Timer{interval:15000;repeat:true;running:true;onTriggered:w.level=host.battery()}
- Image{id:ghost;z:400;visible:w.dragging>=0;width:90;height:90;opacity:.95;source:visible?w.art(w.dragging):""}
+ Image{id:ghost;z:400;visible:w.dragging>=0;width:92;height:92;opacity:.92;source:visible?w.art(w.dragging):"";scale:1.04}
  function moveIcon(x,y) {
   for(let r of [gridItems,dockItems]){
    for(let i=0;i<r.count;i++){
@@ -91,16 +96,19 @@ ApplicationWindow {
  }
  component IconTile:Item{
   id:tile;property int appIndex;property bool compact:false
-  property real side:compact?Math.min(60,width-3):Math.min(w.sizeChoice,width*.72,height-32)
-  scale:hitbox.pressed?.86:1
-  Behavior on scale{NumberAnimation{duration:155;easing.type:Easing.OutCubic}}
-  Column{width:parent.width;anchors.centerIn:parent;spacing:7
-   Image{anchors.horizontalCenter:parent.horizontalCenter;width:tile.side;height:width;source:w.art(tile.appIndex);sourceSize.width:144;sourceSize.height:144}
-   Label{visible:!tile.compact&&w.captions;width:tile.width-5;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;anchors.horizontalCenter:parent.horizontalCenter;text:w.entries[tile.appIndex][1];font.pixelSize:15;font.weight:Font.Medium;color:"white";style:Text.Raised;styleColor:"#80312255"}
+  property real side:compact?Math.min(58,width-6):Math.min(w.sizeChoice,width*.68,height-34)
+  scale:hitbox.pressed?.9:1
+  Behavior on scale{NumberAnimation{duration:120;easing.type:Easing.OutCubic}}
+  Column{width:parent.width;anchors.centerIn:parent;spacing:compact?0:8
+   Item{anchors.horizontalCenter:parent.horizontalCenter;width:tile.side;height:width
+    Rectangle{anchors.fill:parent;radius:tile.compact?18:Math.max(20,width*0.28);color:"#18ffffff";visible:hitbox.pressed}
+    Image{anchors.centerIn:parent;width:parent.width;height:parent.height;source:w.art(tile.appIndex);sourceSize.width:160;sourceSize.height:160;smooth:true;mipmap:true}
+   }
+   Label{visible:!tile.compact&&w.captions;width:tile.width-4;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;maximumLineCount:1;anchors.horizontalCenter:parent.horizontalCenter;text:w.entries[tile.appIndex][1];font.pixelSize:13;font.weight:Font.Medium;color:"#f5f4fa";style:Text.Raised;styleColor:"#660f1020"}
   }
-  MouseArea{id:hitbox;anchors.fill:parent;preventStealing:held;pressAndHoldInterval:400;property point origin
+  MouseArea{id:hitbox;anchors.fill:parent;preventStealing:held;pressAndHoldInterval:380;property point origin
    property bool held:false
-   function track(m){let p=mapToItem(w.contentItem,m.x,m.y);ghost.x=p.x-45;ghost.y=p.y-45}
+   function track(m){let p=mapToItem(w.contentItem,m.x,m.y);ghost.x=p.x-46;ghost.y=p.y-46}
    onPressed:held=false
    onPressAndHold:m=>{if(tile.appIndex===12||tile.appIndex===13)return;origin=Qt.point(m.x,m.y);held=true;w.dragging=tile.appIndex;w.fromDock=tile.compact;track(m)}
    onPositionChanged:m=>{if(held)track(m)}
@@ -116,133 +124,181 @@ ApplicationWindow {
  onActiveChanged: if(active && page!==0) reveal.restart()
  SequentialAnimation {
   id:launch
-  NumberAnimation{target:surface;property:"scale";to:0.965;duration:115;easing.type:Easing.InCubic}
+  NumberAnimation{target:surface;property:"scale";to:0.985;duration:90;easing.type:Easing.OutCubic}
   ScriptAction{script:host.run("foxlaunch",[w.launching])}
-  NumberAnimation{target:surface;property:"scale";to:1;duration:350;easing.type:Easing.OutCubic}
+  NumberAnimation{target:surface;property:"scale";to:1;duration:220;easing.type:Easing.OutCubic}
  }
  ParallelAnimation{
   id:reveal
-  NumberAnimation{target:pages;property:"opacity";from:0;to:1;duration:235}
-  NumberAnimation{target:pages;property:"scale";from:0.93;to:1;duration:360;easing.type:Easing.OutCubic}
+  NumberAnimation{target:pages;property:"opacity";from:0;to:1;duration:180}
+  NumberAnimation{target:pages;property:"y";from:10;to:0;duration:220;easing.type:Easing.OutCubic}
  }
  Component.onCompleted:{persist(false);persist(true);host.save("vesktop33","1");host.save("bootPinned","1");host.save("native1","1");reveal.start();if(Qt.application.arguments.indexOf("--settings")>=0)page=2}
  property var tasks:[]
  property string theme:host.pref("theme","auto")
  property date now:new Date()
  property bool dark:theme==="auto"?(now.getHours()<7||now.getHours()>=19):theme==="dark"
- property color ink:dark?"#faf7ff":"#25163f"
- property color glass:dark?"#ef232630":"#eff6f7ff"
+ property color ink:dark?"#f4f2f8":"#1f1a2d"
+ property color subink:dark?"#b8b3c8":"#625a74"
+ property color glass:dark?"#dd1f2330":"#f2f6f3fb"
+ property color panel:dark?"#1d202a":"#f5f3f9"
+ property color card:dark?"#282c38":"#ffffff"
  property string pins:host.pref("pins","teos.desktop|org.gnome.Nautilus.desktop|foot.desktop|org.gnome.Calculator.desktop")
  Timer{interval:30000;running:true;repeat:true;onTriggered:w.now=new Date()}
  Connections{target:host
   function onWindows(items){w.tasks=items}
   function onIssue(message){notice.text=message;toast.open()}
  }
- Popup{id:toast;anchors.centerIn:parent;Label{id:notice; width:260;wrapMode:Text.Wrap} onOpened:hide.restart();Timer{id:hide;interval:3500;onTriggered:toast.close()}}
- background:Image{sourceSize.width:1920;asynchronous:true;source:w.wallpaper?w.wallpaper:w.wallpapers[0];fillMode:Image.PreserveAspectCrop}
- component Tile:Rectangle{radius:23;color:w.glass;Behavior on color{ColorAnimation{duration:230}}}
+ Popup{id:toast;x:(parent.width-width)/2;y:parent.height-170;width:Math.min(360,parent.width-40);padding:14;modal:false;focus:false;closePolicy:Popup.NoAutoClose
+  background:Rectangle{radius:18;color:w.dark?"#e82a2f3d":"#f2ffffff";border.color:w.dark?"#50576a":"#d9d4e6"}
+  contentItem:Label{id:notice;wrapMode:Text.Wrap;color:w.ink;font.pixelSize:14;horizontalAlignment:Text.AlignHCenter}
+  enter:Transition{NumberAnimation{property:"opacity";from:0;to:1;duration:120}}
+  exit:Transition{NumberAnimation{property:"opacity";from:1;to:0;duration:120}}
+  onOpened:hide.restart();Timer{id:hide;interval:2800;onTriggered:toast.close()}}
+ background:Item{
+  Image{id:wall;anchors.fill:parent;sourceSize.width:1920;asynchronous:true;source:w.wallpaper?w.wallpaper:w.wallpapers[0];fillMode:Image.PreserveAspectCrop}
+  Rectangle{anchors.fill:parent;color:"#120f18";opacity:w.dark?0.28:0.12}
+  Rectangle{anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;height:180;
+   gradient:Gradient{GradientStop{position:0;color:"#50000000"} GradientStop{position:1;color:"#00000000"}}}
+ }
+ component Tile:Rectangle{radius:24;color:w.glass;border.color:w.dark?"#3a4050":"#dfe2ee";border.width:1;Behavior on color{ColorAnimation{duration:180}}}
  component Key:Button{
   property string glyph
-  implicitWidth:54;implicitHeight:54
-  scale:down?0.86:1
-  Behavior on scale{NumberAnimation{duration:140;easing.type:Easing.OutBack}}
-  background:Rectangle{radius:18;color:parent.down?"#a14cff":"#7549db"}
-  contentItem:Image{source:"qrc:/icons/"+parent.glyph+".svg";sourceSize.width:28;sourceSize.height:28;fillMode:Image.Pad}
+  implicitWidth:48;implicitHeight:48
+  scale:down?0.92:1
+  Behavior on scale{NumberAnimation{duration:90;easing.type:Easing.OutCubic}}
+  background:Rectangle{radius:16;color:parent.down?"#846ef0":"#6d59dd"}
+  contentItem:Image{source:"qrc:/icons/"+parent.glyph+".svg";sourceSize.width:24;sourceSize.height:24;fillMode:Image.Pad;opacity:parent.enabled?1:.5}
  }
- Item{scale:w.page===2?Math.min(1,w.width/865,w.height/685):1;transformOrigin:Item.TopLeft;width:w.width/scale;height:w.height/scale
+
+ Item{scale:w.page===2?Math.min(1,w.width/980,w.height/760):1;transformOrigin:Item.TopLeft;width:w.width/scale;height:w.height/scale
  ColumnLayout{
-  id:surface;anchors.fill:parent;anchors.margins:20;spacing:14
-  TextField{id:query;onAccepted:focus=false;visible:w.page===4;Layout.fillWidth:true;implicitHeight:48;placeholderText:"Поиск";leftPadding:18;background:Tile{} color:w.ink}
+  id:surface;anchors.fill:parent;anchors.margins:w.compact?16:28;spacing:w.compact?12:18
+  TextField{id:query;onAccepted:focus=false;visible:w.page===4;Layout.fillWidth:true;implicitHeight:48;placeholderText:"Поиск приложений";leftPadding:18;rightPadding:18;font.pixelSize:15;color:w.ink;placeholderTextColor:w.subink
+   background:Rectangle{radius:16;color:w.dark?"#cc242834":"#eef7f5fb";border.color:w.dark?"#43495a":"#d8d4e6"}
+  }
   StackLayout{id:pages;Layout.minimumHeight:0;Layout.minimumWidth:0;currentIndex:w.page;Layout.fillWidth:true;Layout.fillHeight:true
-   ColumnLayout{spacing:12
-    Item{visible:w.clockOn&&w.height>=620;Layout.fillWidth:true;Layout.minimumHeight:88;Layout.maximumHeight:88;clip:true
-     Row{anchors.centerIn:parent;spacing:22
-      Label{text:w.now.toLocaleString(Qt.locale("ru_RU"),"hh:mm");color:"white";font.pixelSize:52;font.weight:Font.DemiBold;font.letterSpacing:-1}
-      Label{anchors.verticalCenter:parent.verticalCenter;text:w.now.toLocaleString(Qt.locale("ru_RU"),"dddd, d MMMM");color:"#f4f4ff";font.pixelSize:19}
+   ColumnLayout{spacing:w.compact?10:16
+    Item{visible:w.clockOn&&w.height>=560;Layout.fillWidth:true;Layout.minimumHeight:w.compact?96:122;Layout.maximumHeight:w.compact?96:122
+     Column{anchors.horizontalCenter:parent.horizontalCenter;anchors.verticalCenter:parent.verticalCenter;spacing:2
+      Label{anchors.horizontalCenter:parent.horizontalCenter;text:w.now.toLocaleString(Qt.locale("ru_RU"),"HH:mm");color:"#fbfaff";font.pixelSize:w.compact?54:72;font.weight:Font.Light;font.letterSpacing:-2;renderType:Text.NativeRendering}
+      Label{anchors.horizontalCenter:parent.horizontalCenter;text:w.now.toLocaleString(Qt.locale("ru_RU"),"dddd, d MMMM");color:"#e8e6f2";font.pixelSize:w.compact?15:18;font.weight:Font.Normal;opacity:.92}
      }
      MouseArea{anchors.fill:parent;onClicked:w.press(1)}
     }
-    Flickable{id:desktop;clip:true;Layout.fillHeight:true;Layout.fillWidth:true;Layout.leftMargin:w.width*.05;Layout.rightMargin:w.width*.05;contentHeight:tiles.height;boundsBehavior:Flickable.StopAtBounds
-     Grid{id:tiles;width:desktop.width;columns:width>=960?6:width>=600?4:Math.max(2,Math.floor(width/110))
-      Repeater{id:gridItems;model:w.order.length
-       IconTile{appIndex:w.order[index]||0;width:tiles.width/tiles.columns;height:Math.max(104,Math.min(166,Math.floor(desktop.height/Math.max(2,Math.ceil(w.order.length/tiles.columns)))));NumberAnimation on opacity{from:0;to:1;duration:250+Math.min(index,12)*26}}
+    Item{Layout.fillHeight:true;Layout.fillWidth:true
+     Flickable{id:desktop;anchors.fill:parent;anchors.leftMargin:w.compact?w.width*.03:w.width*.08;anchors.rightMargin:anchors.leftMargin;clip:true;contentHeight:tiles.height;boundsBehavior:Flickable.StopAtBounds
+      Grid{id:tiles;width:desktop.width;columns:w.width>=1100?6:w.width>=760?5:w.width>=520?4:4;rowSpacing:w.compact?6:10;columnSpacing:0
+       Repeater{id:gridItems;model:w.order.length
+        IconTile{appIndex:w.order[index]||0;width:tiles.width/tiles.columns;height:w.compact?102:Math.max(112,Math.min(148,Math.floor((desktop.height-10)/Math.max(2,Math.ceil(w.order.length/tiles.columns)))));opacity:w.dragging===appIndex?0.35:1;Behavior on opacity{NumberAnimation{duration:120}}}
+       }
       }
      }
     }
+    Item{Layout.fillWidth:true;implicitHeight:18
+     Row{anchors.centerIn:parent;spacing:8;visible:w.page===0
+      Repeater{model:1
+       Rectangle{width:7;height:7;radius:4;color:"#f0eef8";opacity:1}}
+     }
+    }
    }
-   ListView{clip:true;spacing:8;model:w.tasks
-    remove:Transition{NumberAnimation{property:"opacity";to:0;duration:170}}
-    add:Transition{NumberAnimation{property:"opacity";from:0;to:1;duration:170}}
-    delegate:Tile{width:ListView.view.width;height:64
-     RowLayout{anchors.fill:parent;anchors.margins:5
-      Soft{Layout.fillWidth:true;Layout.fillHeight:true;text:modelData.title;onClicked:{host.run("swaymsg",["[con_id="+modelData.id+"] focus"]);w.page=0}}
-      Key{glyph:"close";onClicked:{host.run("swaymsg",["[con_id="+modelData.id+"] kill"]);reload.restart()}}
+   Item{Layout.fillWidth:true;Layout.fillHeight:true
+    ColumnLayout{anchors.fill:parent;anchors.margins:w.compact?0:10;spacing:14
+     RowLayout{Layout.fillWidth:true
+      Label{text:"Открытые окна";font.pixelSize:24;font.weight:Font.DemiBold;color:"#f6f4fa";Layout.fillWidth:true}
+      Soft{text:"На главный экран";onClicked:w.page=0}
+     }
+     Label{visible:!w.tasks.length;Layout.fillWidth:true;Layout.fillHeight:true;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter;text:"Нет открытых приложений";color:"#ddd9e8";font.pixelSize:18;opacity:.8}
+     GridView{id:taskGrid;visible:w.tasks.length>0;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;cellWidth:w.compact?width/2:Math.max(260,width/Math.min(3,Math.max(1,w.tasks.length)));cellHeight:Math.min(260,cellWidth*0.72);model:w.tasks
+      delegate:Item{width:taskGrid.cellWidth;height:taskGrid.cellHeight
+       Rectangle{anchors.fill:parent;anchors.margins:8;radius:22;color:w.dark?"#cc242834":"#eef7f5fb";border.color:w.dark?"#464c5d":"#ddd8ea"}
+       ColumnLayout{anchors.fill:parent;anchors.margins:20;spacing:10
+        RowLayout{Layout.fillWidth:true;spacing:10
+         Rectangle{width:42;height:42;radius:14;color:"#6f5ae0"
+          Label{anchors.centerIn:parent;text:(modelData.title||"?").charAt(0).toUpperCase();color:"white";font.pixelSize:18;font.weight:Font.DemiBold}
+         }
+         ColumnLayout{Layout.fillWidth:true;spacing:2
+          Label{Layout.fillWidth:true;text:modelData.title||"Окно";elide:Text.ElideRight;color:w.ink;font.pixelSize:16;font.weight:Font.Medium}
+          Label{Layout.fillWidth:true;text:modelData.app_id||"";elide:Text.ElideRight;color:w.subink;font.pixelSize:12}
+         }
+         Key{glyph:"close";implicitWidth:40;implicitHeight:40;onClicked:{host.run("swaymsg",["[con_id="+modelData.id+"] kill"]);reload.restart()}}
+        }
+        Item{Layout.fillHeight:true}
+        Soft{Layout.fillWidth:true;text:"Открыть";highlighted:true;onClicked:{host.run("swaymsg",["[con_id="+modelData.id+"] focus"]);w.page=0}}
+       }
+      }
      }
     }
     Timer{id:reload;interval:500;onTriggered:host.refresh()}
-    Label{visible:!w.tasks.length;text:"Нет других окон";color:"white"}
    }
    Rectangle{
-    id:settings;radius:30;color:w.dark?"#191c25":"#f4f2fb"
+    id:settings;radius:28;color:w.panel;border.color:w.dark?"#353a48":"#ddd8e8"
     property int section:0
     property var info:({})
     property var names:["Оформление","Экран и звук","Подключения","Приложения","Об устройстве"]
-    property color card:w.dark?"#262a35":"white"
     onVisibleChanged:if(visible)host.inspect()
     onSectionChanged:{host.inspect();fade.restart()}
     Connections{target:host;function onStateReady(data){settings.info=data}}
     Timer{interval:3500;running:settings.visible&&settings.section!==0;repeat:true;onTriggered:host.inspect()}
     component Heading:Label{color:w.ink;font.pixelSize:18;font.weight:Font.DemiBold}
-    component Detail:Label{color:w.ink;opacity:.76;font.pixelSize:16;wrapMode:Text.Wrap;Layout.fillWidth:true}
-    component Panel:Rectangle{color:settings.card;radius:22;Layout.fillWidth:true}
-    RowLayout{anchors.fill:parent;anchors.margins:22;spacing:26
-     ColumnLayout{Layout.preferredWidth:Math.min(settings.width*.28,285);Layout.maximumWidth:Math.min(settings.width*.3,285);Layout.fillHeight:true;spacing:8
-      Heading{text:"Настройки";font.pixelSize:27;Layout.bottomMargin:14}
+    component Detail:Label{color:w.subink;font.pixelSize:14;wrapMode:Text.Wrap;Layout.fillWidth:true}
+    component Panel:Rectangle{color:w.card;radius:20;Layout.fillWidth:true;border.color:w.dark?"#3a3f4d":"#e3deee"}
+    RowLayout{anchors.fill:parent;anchors.margins:w.compact?14:24;spacing:w.compact?14:24
+     ColumnLayout{visible:!w.compact;Layout.preferredWidth:240;Layout.maximumWidth:260;Layout.fillHeight:true;spacing:8
+      Heading{text:"Настройки";font.pixelSize:28;Layout.bottomMargin:10}
       Repeater{model:settings.names
-       Rectangle{Layout.fillWidth:true;implicitHeight:60;radius:17;color:index===settings.section?"#7444dc":settings.card
-        Behavior on color{ColorAnimation{duration:160}}
+       Rectangle{Layout.fillWidth:true;implicitHeight:54;radius:14;color:index===settings.section?"#6f5ae0":"transparent"
+        Behavior on color{ColorAnimation{duration:120}}
         RowLayout{anchors.fill:parent;anchors.margins:12;spacing:12
-         Image{source:Qt.resolvedUrl("../icons/"+["photos","control","network","library","monitor"][index]+".svg");sourceSize.width:34;sourceSize.height:34}
-         Label{text:modelData;font.pixelSize:16;font.weight:Font.Medium;color:index===settings.section?"white":w.ink;Layout.fillWidth:true;elide:Text.ElideRight}
+         Image{source:Qt.resolvedUrl("../icons/"+["photos","control","network","library","monitor"][index]+".svg");sourceSize.width:30;sourceSize.height:30;opacity:index===settings.section?1:.8}
+         Label{text:modelData;font.pixelSize:15;font.weight:Font.Medium;color:index===settings.section?"white":w.ink;Layout.fillWidth:true;elide:Text.ElideRight}
         }
         MouseArea{anchors.fill:parent;onClicked:settings.section=index}
        }
       }
       Item{Layout.fillHeight:true}
-      Detail{text:"FoxOS Pad   ·   1.0 DP"}
+      Detail{text:"FoxOS Pad   ·   1.1"}
      }
-     Rectangle{Layout.fillHeight:true;width:1;color:w.ink;opacity:.12}
-     ColumnLayout{id:detail;Layout.fillWidth:true;Layout.fillHeight:true;spacing:16
-      NumberAnimation{id:fade;target:detail;property:"opacity";from:.35;to:1;duration:190}
-      RowLayout{Layout.fillWidth:true
-       Heading{text:settings.names[settings.section];font.pixelSize:26;Layout.fillWidth:true}
+     Rectangle{visible:!w.compact;Layout.fillHeight:true;width:1;color:w.ink;opacity:.1}
+     ColumnLayout{id:detail;Layout.fillWidth:true;Layout.fillHeight:true;spacing:14
+      NumberAnimation{id:fade;target:detail;property:"opacity";from:.5;to:1;duration:160}
+      RowLayout{Layout.fillWidth:true;spacing:10
+       Soft{visible:w.compact;text:"Назад";onClicked:w.page=0}
+       Heading{text:settings.names[settings.section];font.pixelSize:w.compact?22:28;Layout.fillWidth:true}
        Soft{text:"Обновления";onClicked:w.press(17)}
       }
+      Flickable{visible:w.compact;Layout.fillWidth:true;implicitHeight:44;contentWidth:tabs.width;clip:true;interactive:contentWidth>width
+       Row{id:tabs;spacing:8
+        Repeater{model:settings.names
+         Soft{text:modelData;highlighted:index===settings.section;onClicked:settings.section=index}
+        }
+       }
+      }
       StackLayout{Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:settings.section
-       ColumnLayout{spacing:16
-        Panel{implicitHeight:118
-         ColumnLayout{anchors.fill:parent;anchors.margins:17
+       ColumnLayout{spacing:14
+        Panel{implicitHeight:108
+         ColumnLayout{anchors.fill:parent;anchors.margins:18;spacing:12
           Heading{text:"Тема"}
-          RowLayout{Repeater{model:["Светлая","Тёмная","Авто"]
+          RowLayout{spacing:10;Repeater{model:["Светлая","Тёмная","Авто"]
            Soft{Layout.fillWidth:true;text:modelData;highlighted:w.theme===["light","dark","auto"][index];onClicked:{w.theme=["light","dark","auto"][index];host.save("theme",w.theme)}}
           }}
          }
         }
-        Panel{implicitHeight:215
-         ColumnLayout{anchors.fill:parent;anchors.margins:17
+        Panel{implicitHeight:210
+         ColumnLayout{anchors.fill:parent;anchors.margins:18;spacing:10
           Heading{text:"Обои"}
-          RowLayout{Layout.fillWidth:true;spacing:7
+          RowLayout{Layout.fillWidth:true;spacing:8
            Repeater{model:w.wallpapers
-            Rectangle{Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:105;radius:10;color:(w.wallpaper||w.wallpapers[0])===modelData?"#9764ff":"transparent"
-             Image{anchors.fill:parent;anchors.margins:5;source:modelData;sourceSize.width:300;fillMode:Image.PreserveAspectCrop;asynchronous:true}
+            Rectangle{Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:102;radius:12;color:(w.wallpaper||w.wallpapers[0])===modelData?"#7a62e8":"transparent";border.color:(w.wallpaper||w.wallpapers[0])===modelData?"#9a86f0":"transparent"
+             Image{anchors.fill:parent;anchors.margins:4;source:modelData;sourceSize.width:260;fillMode:Image.PreserveAspectCrop;asynchronous:true;smooth:true}
              MouseArea{anchors.fill:parent;onClicked:w.wallpaper=modelData}
             }
            }
           }
-          Detail{text:"Нажмите на изображение, чтобы сменить фон."}
+          Detail{text:"Выберите фон рабочего стола."}
          }
         }
-        RowLayout{Layout.fillWidth:true
+        RowLayout{Layout.fillWidth:true;spacing:10
          Soft{Layout.fillWidth:true;text:"Подписи";highlighted:w.captions;onClicked:{w.captions=!w.captions;host.save("labels",w.captions?"1":"0")}}
          Soft{Layout.fillWidth:true;text:"Часы";highlighted:w.clockOn;onClicked:{w.clockOn=!w.clockOn;host.save("clockOn",w.clockOn?"1":"0")}}
          Soft{Layout.fillWidth:true;text:"Значки "+w.sizeChoice;onClicked:{w.sizeChoice=w.sizeChoice===76?92:w.sizeChoice===92?60:76;host.save("iconSize",String(w.sizeChoice))}}
@@ -250,26 +306,26 @@ ApplicationWindow {
         }
         Item{Layout.fillHeight:true}
        }
-       ColumnLayout{spacing:16
+       ColumnLayout{spacing:14
         Repeater{model:["Яркость","Громкость"]
-         Panel{implicitHeight:112
-          ColumnLayout{anchors.fill:parent;anchors.margins:20
+         Panel{implicitHeight:104
+          ColumnLayout{anchors.fill:parent;anchors.margins:18;spacing:8
            Heading{text:modelData+"    "+(slide.enabled?Math.round(slide.value)+"%":"—")}
-           Slider{id:slide;Layout.fillWidth:true;implicitHeight:50;from:index===0?5:0;to:100;stepSize:1
+           Slider{id:slide;Layout.fillWidth:true;implicitHeight:44;from:index===0?5:0;to:100;stepSize:1
             property var actual:index===0?settings.info.brightness:settings.info.volume
             enabled:actual!==undefined&&actual>=0
             Binding{target:slide;property:"value";value:slide.actual||0;when:!slide.pressed;restoreMode:Binding.RestoreNone}
             onMoved:apply.restart()
             Timer{id:apply;interval:60;onTriggered:{let n=Math.round(slide.value);host.run(index===0?"foxstate":"wpctl",index===0?[String(n)]:["set-volume","@DEFAULT_AUDIO_SINK@",n+"%"]);sync.restart()}}
-            background:Rectangle{x:slide.leftPadding;y:(slide.height-height)/2;width:slide.availableWidth;height:15;radius:8;color:"#7864a644";Rectangle{width:slide.visualPosition*parent.width;height:parent.height;radius:8;color:"#9562ff"}}
-            handle:Rectangle{width:32;height:32;radius:16;x:slide.leftPadding+slide.visualPosition*(slide.availableWidth-width);y:(slide.height-height)/2;color:"white";border.color:"#b598ed";border.width:2}
+            background:Rectangle{x:slide.leftPadding;y:(slide.height-height)/2;width:slide.availableWidth;height:8;radius:4;color:w.dark?"#4a4f62":"#d9d3ea";Rectangle{width:slide.visualPosition*parent.width;height:parent.height;radius:4;color:"#7a62e8"}}
+            handle:Rectangle{width:24;height:24;radius:12;x:slide.leftPadding+slide.visualPosition*(slide.availableWidth-width);y:(slide.height-height)/2;color:"white";border.color:"#8a79d8";border.width:1}
            }
           }
          }
         }
         Soft{text:settings.info.muted?"Включить звук":"Без звука";highlighted:!!settings.info.muted;onClicked:{host.run("wpctl",["set-mute","@DEFAULT_AUDIO_SINK@","toggle"]);sync.restart()}}
         Heading{text:"Ориентация"}
-        RowLayout{
+        RowLayout{spacing:8
          Repeater{model:["Портрет","Альбом","180°","270°","Авто"]
           Soft{property string mode:["normal","90","180","270","auto"][index]
            Layout.minimumWidth:54;Layout.preferredWidth:1;Layout.fillWidth:true;text:modelData;enabled:index!==4||!!settings.info.sensor;opacity:enabled?1:0.38
@@ -278,12 +334,12 @@ ApplicationWindow {
           }
          }
         }
-        RowLayout{Soft{text:"Выход звука";onClicked:host.run("foxapp",["devices","audio"])} Soft{text:"Автоблокировка";onClicked:host.run("foxapp",["devices"])}}
-        Detail{visible:!settings.info.sensor;text:"Автоповорот недоступен. Система не видит акселерометр."}
+        RowLayout{spacing:10;Soft{text:"Выход звука";onClicked:host.run("foxapp",["devices","audio"])} Soft{text:"Автоблокировка";onClicked:host.run("foxapp",["devices"])}}
+        Detail{visible:!settings.info.sensor;text:"Автоповорот недоступен: акселерометр не обнаружен."}
         Timer{id:sync;interval:250;onTriggered:host.inspect()}
         Item{Layout.fillHeight:true}
        }
-       ColumnLayout{spacing:20
+       ColumnLayout{spacing:14
         Heading{text:"Wi-Fi"}
         Detail{text:settings.info.wifi||"—"}
         Soft{text:"Bluetooth, звук и батарея";onClicked:host.run("foxapp",["devices","bluetooth"])}
@@ -291,7 +347,7 @@ ApplicationWindow {
         Soft{text:"Сохранённые сети Wi-Fi";onClicked:host.run("foxapp",["devices","wifi"])}
         Item{Layout.fillHeight:true}
        }
-       ColumnLayout{spacing:16
+       ColumnLayout{spacing:12
         Soft{text:"FoxBoot";onClicked:w.press(18)}
         Soft{text:"Открытые окна";onClicked:w.press(12)}
         Soft{text:"Таймер экрана и блокировка";onClicked:host.run("foxapp",["devices"])}
@@ -299,9 +355,9 @@ ApplicationWindow {
         Soft{text:"Все приложения";onClicked:w.press(13)}
         Item{Layout.fillHeight:true}
        }
-       ColumnLayout{spacing:18
+       ColumnLayout{spacing:14
         Heading{text:"FoxOS Pad  ·  1.1"}
-        Detail{text:"FoxUI 3.3   ·   ARM64"}
+        Detail{text:"FoxUI 3.6   ·   ARM64"}
         Detail{text:"Ядро Linux   "+(settings.info.kernel||"—")}
         Detail{text:"Свободно   "+(settings.info.space||"—")}
         Detail{text:"Батарея   "+w.level+(settings.info.status==="Charging"?"   ·   Зарядка":"")}
@@ -315,42 +371,41 @@ ApplicationWindow {
     }
    }
    Tile{
-    ColumnLayout{anchors.fill:parent;anchors.margins:18
+    ColumnLayout{anchors.fill:parent;anchors.margins:20;spacing:12
      RowLayout{Layout.fillWidth:true
-      Label{text:"Заметки";font.pixelSize:23;font.bold:true;color:w.ink;Layout.fillWidth:true}
-      Label{text:notes.text.length+" симв.";color:w.ink}
+      Label{text:"Заметки";font.pixelSize:24;font.weight:Font.DemiBold;color:w.ink;Layout.fillWidth:true}
+      Label{text:notes.text.length+" симв.";color:w.subink;font.pixelSize:13}
       Soft{text:"Готово";onClicked:notes.focus=false}
      }
      ScrollView{Layout.fillHeight:true;Layout.fillWidth:true
-     TextArea{id:notes;font.pixelSize:20;wrapMode:TextEdit.Wrap;color:w.ink;placeholderText:"Заметка";text:host.pref("note","");onTextChanged:host.save("note",text)}
+      TextArea{id:notes;font.pixelSize:18;wrapMode:TextEdit.Wrap;color:w.ink;placeholderTextColor:w.subink;placeholderText:"Напишите заметку…";text:host.pref("note","");onTextChanged:host.save("note",text);background:null;padding:6}
      }
     }
    }
-   GridView{id:grid;clip:true;cellWidth:width/Math.max(1,Math.floor(width/138));cellHeight:132
+   GridView{id:grid;clip:true;cellWidth:width/Math.max(3,Math.floor(width/150));cellHeight:138
     model:[{title:"Vesktop",path:"fox-vesktop",icon:""},{title:"FoxBoot",path:"foxboot",icon:""}].concat(catalog.filter(a=>!(/\/(foxui-|dev\.vencord\.)?(vesktop(-fixed)?|foxboot)\.desktop$/i.test(a.path)))).filter(a=>!["org.gnome.Loupe","org.gnome.clocks","org.gnome.Nautilus","org.gnome.TextEditor","org.gnome.Calculator","org.gnome.SystemMonitor","nm-connection-editor","foot"].some(k=>a.path.endsWith("/"+k+".desktop"))&&a.title.toLowerCase().includes(query.text.toLowerCase()))
     delegate:Item{
      width:grid.cellWidth;height:128
-     scale:hit.pressed?0.87:1
-     Behavior on scale{NumberAnimation{duration:165;easing.type:Easing.OutBack}}
-     NumberAnimation on opacity {from:0;to:1;duration:220+Math.min(index,12)*32}
-     Rectangle{anchors.horizontalCenter:parent.horizontalCenter;y:6;width:74;height:74;radius:22;color:"#f7f4ff"
-      Image{anchors.centerIn:parent;width:56;height:56;source:modelData.path==="fox-vesktop"?w.art(19):modelData.path==="foxboot"?w.art(18):"image://app/"+modelData.icon}
+     scale:hit.pressed?0.9:1
+     Behavior on scale{NumberAnimation{duration:110;easing.type:Easing.OutCubic}}
+     Column{anchors.centerIn:parent;spacing:8
+      Rectangle{anchors.horizontalCenter:parent.horizontalCenter;width:72;height:72;radius:20;color:w.dark?"#2a2f3a":"#f3f1f8";border.color:w.dark?"#3e4454":"#ddd8e8"
+       Image{anchors.centerIn:parent;width:50;height:50;source:modelData.path==="fox-vesktop"?w.art(19):modelData.path==="foxboot"?w.art(18):"image://app/"+modelData.icon;smooth:true;mipmap:true}
+      }
+      Label{width:grid.cellWidth-10;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;maximumLineCount:1;text:modelData.title;color:"#f6f4fa";font.pixelSize:13;style:Text.Raised;styleColor:"#550f1020"}
      }
-     Label{y:86;width:parent.width;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;text:modelData.title;color:"white";style:Text.Outline;styleColor:"#77312255"}
      MouseArea{id:hit;anchors.fill:parent;onClicked:w.openApp(modelData.path)
       onPressAndHold:{let i=w.entries.findIndex(a=>modelData.path.endsWith("/"+a[2]+".desktop")||modelData.path===a[2]);w.edit(i)}
      }
     }
    }
   }
-  Rectangle{visible:!w.typing&&w.page!==2;radius:28;color:"#55c0c9ec";border.color:"#60ffffff";Layout.alignment:Qt.AlignHCenter
-   Layout.bottomMargin:12
-   NumberAnimation on scale {from:0.7;to:1;duration:520;easing.type:Easing.OutBack}
-   implicitWidth:Math.min(w.width-36,dock.width+20);implicitHeight:80
-   Flickable{anchors.fill:parent;anchors.margins:10;clip:true;contentWidth:dock.width
-    Row{id:dock;spacing:8
+  Item{visible:!w.typing&&w.page!==2;Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:w.compact?6:10;implicitWidth:Math.min(w.width-28,dockRow.width+28);implicitHeight:84
+   Rectangle{anchors.fill:parent;radius:30;color:w.dark?"#b81d212c":"#c8f3f1f8";border.color:w.dark?"#4a5062":"#d8d4e5"}
+   Flickable{anchors.fill:parent;anchors.margins:10;clip:true;contentWidth:dockRow.width;contentHeight:height;interactive:contentWidth>width
+    Row{id:dockRow;spacing:w.compact?6:10;anchors.verticalCenter:parent.verticalCenter
      Repeater{id:dockItems;model:w.pinned.length
-      IconTile{appIndex:w.pinned[index];compact:true;implicitWidth:Math.min(64,Math.max(42,(w.width-118)/8));implicitHeight:60}
+      IconTile{appIndex:w.pinned[index];compact:true;implicitWidth:w.compact?52:62;implicitHeight:64}
      }
     }
    }
@@ -358,14 +413,14 @@ ApplicationWindow {
  }
  }
  Rectangle{
-  id:bootCover;anchors.fill:parent;z:600;color:"#161922";visible:opacity>0
+  id:bootCover;anchors.fill:parent;z:600;color:"#141722";visible:opacity>0
   enabled:visible
-  Column{anchors.centerIn:parent;spacing:16
-   Image{anchors.horizontalCenter:parent.horizontalCenter;source:Qt.resolvedUrl("../icons/fox.svg");width:92;height:92}
-   Label{text:"FoxOS Pad";font.pixelSize:28;font.weight:Font.DemiBold;color:"#f3f5ff"}
-   NumberAnimation on scale{from:.78;to:1;duration:440;easing.type:Easing.OutCubic}
+  Column{anchors.centerIn:parent;spacing:14
+   Image{anchors.horizontalCenter:parent.horizontalCenter;source:Qt.resolvedUrl("../icons/fox.svg");width:88;height:88;smooth:true}
+   Label{anchors.horizontalCenter:parent.horizontalCenter;text:"FoxOS Pad";font.pixelSize:30;font.weight:Font.DemiBold;color:"#f3f5ff"}
+   Label{anchors.horizontalCenter:parent.horizontalCenter;text:"";font.pixelSize:13;color:"#b8bdd0"}
   }
-  SequentialAnimation on opacity{PauseAnimation{duration:330} NumberAnimation{to:0;duration:300;easing.type:Easing.OutCubic}}
+  SequentialAnimation on opacity{PauseAnimation{duration:260} NumberAnimation{to:0;duration:260;easing.type:Easing.OutCubic}}
  }
  Shortcut{sequence:"Escape";onActivated:w.page=0}
  Connections{target:host;function onHome(){w.page=0;query.focus=false;notes.focus=false}}

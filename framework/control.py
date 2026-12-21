@@ -5,20 +5,20 @@ gi.require_version('GtkLayerShell','0.1')
 from gi.repository import Gtk,Gdk,GLib,Pango,GtkLayerShell as L
 css=Gtk.CssProvider()
 css.load_from_data(b"""window{background:transparent}
-#panel{background:#18171d;border:1px solid #3b3743;border-radius:30px;padding:18px}
-label,image{color:#f5f1fa;font-size:15px;font-weight:500}
-#title{font-size:25px;font-weight:700} #status{color:#d5baff;font-size:13px}
-button{background:#302d38;color:#f5f1fa;border:0;border-radius:20px;box-shadow:none;min-height:42px;padding:3px 10px}
-button label,button image{color:#f5f1fa} button:active{background:#514269}
-button.destructive-action{background:#a82d57}
-#active{background:#d3baff;color:#24143b} #active label,#active image{color:#24143b}
-#pod{background:#24222b;border-radius:24px;padding:12px}
-#musicbox button{background:#383343;padding:0;border:0;min-width:38px;min-height:36px}
-#musicbox button:active{background:#7762dc}
-scale{padding:8px 10px} scale trough,scale highlight{min-height:14px;border-radius:9px;border:0;background:#45404e}
-scale highlight{background:#d3baff} scale slider{background:#f5eaff;border:0;border-radius:20px;min-height:22px;min-width:22px;margin:-4px;box-shadow:none}
-#ear{min-height:4px;padding:0;border-radius:4px;margin:0;background:#d3bcff}
-#radio{min-height:52px} #radio label{font-weight:600}
+#panel{background:rgba(28,30,40,.96);border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:18px}
+label,image{color:#f4f2f8;font-size:14px;font-weight:500}
+#title{font-size:22px;font-weight:700} #status{color:#c9c2d8;font-size:12px}
+button{background:#2e3240;color:#f4f2f8;border:0;border-radius:16px;box-shadow:none;min-height:42px;padding:4px 12px}
+button label,button image{color:#f4f2f8} button:active{background:#4f5872}
+button.destructive-action{background:#b54a63;color:white}
+#active{background:#7a68e6;color:#ffffff} #active label,#active image{color:#ffffff}
+#pod{background:#252833;border-radius:20px;padding:12px;border:1px solid rgba(255,255,255,.04)}
+#musicbox button{background:#343846;padding:0;border:0;min-width:40px;min-height:40px;border-radius:12px}
+#musicbox button:active{background:#6f5ae0}
+scale{padding:8px 6px} scale trough,scale highlight{min-height:8px;border-radius:8px;border:0;background:#464b5a}
+scale highlight{background:#8a7af0} scale slider{background:#f5f3ff;border:0;border-radius:12px;min-height:20px;min-width:20px;margin:-6px;box-shadow:none}
+#ear{min-height:4px;padding:0;border-radius:4px;margin:0;background:#cfc7e8}
+#radio{min-height:54px} #radio label{font-weight:600}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,800)
 def window(name,margin):
@@ -261,7 +261,7 @@ def show(power=False):
     panel.set_opacity(0)
     panel.resize(1,1)
     panel.show_all()
-    title.set_text("Питание" if power else "Управление")
+    title.set_text("Питание и режим" if power else "Управление")
     if not power:actions.hide();locks.hide()
     panel.resize(1,1)
     if power:

@@ -30,19 +30,19 @@ def label(txt,sz=0):
     return l
 style=Gtk.CssProvider()
 style.load_from_data(b"""window {background:transparent}
-#strip image{color:#f5f3fa;opacity:1}#strip{background:#151419;padding:0 20px;border-bottom:1px solid #25232c}
-label {font-family:sans-serif;font-size:14px;color:#f5f3fa;font-weight:500}
-button{border:0;background:#292730;color:#f5f3fa;box-shadow:none;min-height:28px;padding:2px 14px;border-radius:16px}
-button:active,#active{background:#51406e;color:#ffffff}
-#sheet{background:#18171d;border-radius:30px;padding:18px;border:1px solid #3b3743}
-#sheet button{min-height:40px;background:#302d38;border-radius:20px}
+#strip image{color:#f6f4fa;opacity:.96}#strip{background:rgba(20,21,28,.94);padding:0 18px;border-bottom:1px solid rgba(255,255,255,.06)}
+label {font-family:sans-serif;font-size:13px;color:#f6f4fa;font-weight:500}
+button{border:0;background:#2c303a;color:#f6f4fa;box-shadow:none;min-height:30px;padding:2px 12px;border-radius:14px}
+button:active,#active{background:#6f5ae0;color:#ffffff}
+#sheet{background:rgba(28,30,40,.97);border-radius:26px;padding:18px;border:1px solid rgba(255,255,255,.08)}
+#sheet button{min-height:40px;background:#343846;border-radius:14px}
 #sheet button label,#sheet image{color:#f5f1fa}
-#sheet button:active{background:#514269}
-#appmeta{font-size:12px;color:#d5baff;font-weight:600}
+#sheet button:active{background:#5a6280}
+#appmeta{font-size:12px;color:#cfc7ea;font-weight:600}
 #headline{font-size:16px;font-weight:700}
-#empty{padding:24px;color:#c6c1ce}
-#note{background:#28252f;border-radius:22px;padding:14px}
-#title{font-size:23px;font-weight:600}#sub{font-weight:400;color:#c6c1ce}
+#empty{padding:28px;color:#c6c1ce}
+#note{background:#252833;border-radius:18px;padding:14px;border:1px solid rgba(255,255,255,.04)}
+#title{font-size:22px;font-weight:700}#sub{font-weight:400;color:#c8c3d4}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,800)
 bar=window('fox-status',L.Layer.TOP,L.Edge.LEFT)
@@ -50,7 +50,7 @@ L.set_anchor(bar,L.Edge.RIGHT,True)
 L.auto_exclusive_zone_enable(bar)
 strip=Gtk.Box(spacing=10)
 strip.set_name('strip')
-strip.set_size_request(-1,42)
+strip.set_size_request(-1,44)
 bar.add(strip)
 history=[]
 seq=0
@@ -138,7 +138,8 @@ def update():
     # Expose app names only, never notification bodies.
     names=list(dict.fromkeys(n['app'][:22] for n in history if n['app']))[:2]
     (run/'fox-notices').write_text(('Уведомления  ·  '+str(len(history))+'     '+', '.join(names)) if history else '')
-    clock.set_text(time.strftime('%H:%M')+('     • '+str(len(history)) if history else time.strftime('     %d.%m')))
+    day=time.strftime('%d.%m')
+    clock.set_text(time.strftime('%H:%M')+('  •  '+str(len(history)) if history else '   '+day))
     try:
         cap=Path('/sys/class/power_supply/battery/capacity').read_text().strip()
         charge=Path('/sys/class/power_supply/charger/online').read_text().strip()=='1'
@@ -182,14 +183,14 @@ def watch():
 sheet=window('fox-notifications',L.Layer.OVERLAY,L.Edge.LEFT)
 L.set_margin(sheet,L.Edge.LEFT,12)
 toast=window('fox-banner',L.Layer.OVERLAY)
-for win in (sheet,toast):L.set_margin(win,L.Edge.TOP,50)
+for win in (sheet,toast):L.set_margin(win,L.Edge.TOP,52)
 def stack(name):
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
     b.set_name(name)
     return b
 def notification(n):
     box=stack("note")
-    box.set_size_request(min(340,max(220,bar.get_allocated_width()-80)),-1)
+    box.set_size_request(min(360,max(240,bar.get_allocated_width()-80)),-1)
     row=Gtk.Box(spacing=5)
     meta=label(n['app']+'    '+n['time'],28)
     meta.set_name('appmeta')
@@ -232,7 +233,7 @@ def center():
     except (OSError,ValueError):pass
     update();clear(sheet)
     box=stack('sheet')
-    box.set_size_request(min(398,max(260,bar.get_allocated_width()-60)),-1)
+    box.set_size_request(min(420,max(280,bar.get_allocated_width()-56)),-1)
     header=Gtk.Box()
     name=label('Уведомления')
     name.set_name('title')

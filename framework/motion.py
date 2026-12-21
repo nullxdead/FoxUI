@@ -38,12 +38,12 @@ def animate(node,opening):
         call(prefix+'floating enable, border none')
         start=time.monotonic()
         while True:
-            t=min(1,(time.monotonic()-start)/.30)
-            f=(1-t)**3 if opening else t**2
-            width,height=int(W*(1-.55*f)),int(H*(1-.55*f))
-            if not call(prefix+f"resize set {width} px {height} px, move absolute position {rect['x']+(W-width)//2} px {rect['y']+int((H-height)*.94)} px")[0]['success']:return
+            t=min(1,(time.monotonic()-start)/.24)
+            f=(1-t)**3 if opening else t*t
+            width,height=int(W*(1-.38*f)),int(H*(1-.38*f))
+            if not call(prefix+f"resize set {width} px {height} px, move absolute position {rect['x']+(W-width)//2} px {rect['y']+int((H-height)*.82)} px")[0]['success']:return
             if t>=1:break
-            time.sleep(.018)
+            time.sleep(.016)
     finally:
         if not opening:call('workspace number 1')
         call(prefix+'floating disable')

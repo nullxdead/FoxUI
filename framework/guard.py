@@ -23,11 +23,11 @@ L.set_exclusive_zone(w,-1)
 for edge in (L.Edge.BOTTOM,L.Edge.TOP,L.Edge.LEFT,L.Edge.RIGHT):L.set_anchor(w,edge,True)
 L.set_keyboard_mode(w,L.KeyboardMode.EXCLUSIVE)
 css=Gtk.CssProvider()
-css.load_from_data(('''window{background-color:#222337;background-image:linear-gradient(rgba(13,14,32,.26),rgba(14,12,30,.62)),url("'''+(root/'assets/wallpapers/midnight.png').as_uri()+'''");background-size:cover}
-label{color:white;font:20px Sans}#clock{font-size:108px;font-weight:600;letter-spacing:-4px}
-#hint{font-size:17px;color:#e7e5fb}#notices{background:rgba(25,27,48,.78);border:1px solid rgba(255,255,255,.15);padding:18px 28px;border-radius:24px;font-size:17px}
-button{background:#45405f;border:0;border-radius:22px;box-shadow:none}button:active{background:#8460da}
-#handle{background:#fafaff;border-radius:4px}''').encode())
+css.load_from_data(('''window{background-color:#1a1b24;background-image:linear-gradient(rgba(10,11,18,.22),rgba(10,11,18,.52)),url("''' + (root/'assets/wallpapers/midnight.png').as_uri() + '''");background-size:cover;background-position:center}
+label{color:#f7f5fb;font:18px Sans}#clock{font-size:112px;font-weight:300;letter-spacing:-3px}
+#hint{font-size:15px;color:#e6e3f2}#notices{background:rgba(28,30,40,.72);border:1px solid rgba(255,255,255,.10);padding:16px 24px;border-radius:20px;font-size:15px;color:#f2eff8}
+button{background:#3a3f52;border:0;border-radius:16px;box-shadow:none;min-height:52px;min-width:72px}button:active{background:#7a68e6}
+#handle{background:rgba(255,255,255,.92);border-radius:4px}''').encode())
 Gtk.StyleContext.add_provider_for_screen(w.get_screen(),css,800)
 events=Gtk.EventBox(visible_window=False,above_child=True)
 import threading

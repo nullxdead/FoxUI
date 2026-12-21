@@ -24,9 +24,9 @@ Layer.set_namespace(w,'fox-keyboard')
 Layer.set_keyboard_mode(w,Layer.KeyboardMode.NONE)
 w.set_visual(w.get_screen().get_rgba_visual())
 css=Gtk.CssProvider()
-css.load_from_data(b"""window{background:transparent}#deck{background:#1d202c;padding:5px 10px 8px}
-button{color:white;background:#393e50;border:0;box-shadow:none;border-radius:9px;font-size:21px;padding:0;margin:3px;min-height:46px;min-width:18px}
-button:active{background:#9a71f6}#accent{background:#7764e8}#action{background:#2b3041;font-size:17px}#action:active,#accent:active{background:#a18af8}#mini{min-height:32px;background:rgba(45,36,74,.85);margin:0px 12px}""")
+css.load_from_data(b"""window{background:transparent}#deck{background:rgba(30,33,43,.96);padding:8px 10px 10px;border-top:1px solid rgba(255,255,255,.06)}
+button{color:#f4f2f8;background:#3a3f4d;border:0;box-shadow:none;border-radius:12px;font-size:20px;padding:0;margin:3px;min-height:48px;min-width:18px}
+button:active{background:#7a68e6}#accent{background:#6f5ae0}#action{background:#2b2f3a;font-size:16px;color:#e9e6f2}#action:active,#accent:active{background:#8a7af0}#mini{min-height:32px;background:rgba(45,36,74,.85);margin:0px 12px}""")
 Gtk.StyleContext.add_provider_for_screen(w.get_screen(),css,800)
 layouts=[['йцукенгшщзхъ','фывапролджэ','ячсмитьбюё'],['йцукенгшщзхї','фівапролджє','ячсмитьбюґ'],['qwertyuiop','asdfghjkl','zxcvbnm'],['1234567890','@#$%&*-+=/',"!?.,:;()'"]]
 lang=0
