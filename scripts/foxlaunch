@@ -257,6 +257,9 @@ def boot():
     progress.set_text('')
     Gtk.main()
 
+if name=='--shortcuts':
+    shortcuts()
+    sys.exit()
 if name=='--provision':
     provision(True)
     sys.exit()

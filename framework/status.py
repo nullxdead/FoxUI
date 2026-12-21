@@ -295,28 +295,6 @@ bus.register_object('/org/freedesktop/Notifications',interface,method,None,None)
 Gio.bus_own_name_on_connection(bus,'org.freedesktop.Notifications',Gio.BusNameOwnerFlags.NONE,None,None)
 bar.show_all();update();redraw()
 
-def version_watch():
-    root=Path(__file__).resolve().parents[1]
-    try:
-        cur=(root/'foxui-version').read_text().strip()
-    except OSError:
-        cur=''
-    def tick():
-        try:
-            now=(root/'foxui-version').read_text().strip()
-        except OSError:
-            now=cur
-        if now!=cur:
-            # Apply session-level migrations from updated on-disk scripts, then restart this helper.
-            try:
-                subprocess.Popen([str(root/'scripts/foxdesk'),'migrate'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            except Exception:
-                pass
-            GLib.timeout_add(800,lambda:(os.execv(sys.argv[0],[sys.argv[0]]+sys.argv[1:]) or False))
-            return False
-        return True
-    GLib.timeout_add_seconds(2,tick)
-version_watch()
 GLib.timeout_add_seconds(15,update)
 # show keyboard indicator when physical keyboard present
 kb_icon=status_icon('input-keyboard-symbolic')

@@ -50,4 +50,35 @@ class Watch(unittest.TestCase):
                 ipc.unlink()
                 self.assertEqual(proc.wait(timeout=5),0)
 
+    def test_limits_and_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            ipc=home/'sway.sock'
+            ipc.touch()
+            (home/'scripts').mkdir()
+            (home/'bin').mkdir()
+            (home/'foxui-version').write_text('3.6.1')
+            script=home/'scripts/foxdesk'
+            source=(Path(__file__).resolve().parents[1]/'scripts/foxdesk').read_text()
+            marker=home/'safe'
+            script.write_text(source.replace('socket.is_socket()', 'socket.exists()').replace('/etc/foxos-safe',str(marker)))
+            for name in ('foxshell','foxpill','foxkeyboard','foxguard','foxcontrol','foxvolume','foxstatus'):
+                path=home/('bin' if name=='foxshell' else 'scripts')/name
+                path.write_text('#!/bin/sh\necho $$ >> "$HOME/'+name+'"\n'+
+                                ('exit 1\n' if name=='foxstatus' else 'exec sleep 30\n'))
+                path.chmod(0o755)
+            env=dict(os.environ,HOME=tmp,XDG_RUNTIME_DIR=tmp,SWAYSOCK=str(ipc),FOX_DIRECT='1')
+            cmd=[sys.executable,script,'watch']
+            marker.touch()
+            subprocess.run(cmd,env=env,check=True,timeout=3)
+            self.assertFalse((home/'foxshell').exists())
+            marker.unlink()
+            result=subprocess.run(cmd,env=env,timeout=16,capture_output=True)
+            self.assertEqual(result.returncode,1)
+            self.assertIn(b'foxstatus restart limit',result.stderr)
+            self.assertEqual(len((home/'foxstatus').read_text().splitlines()),4)
+            for name in ('foxshell','foxpill','foxkeyboard','foxguard','foxcontrol','foxvolume'):
+                pid=int((home/name).read_text())
+                self.assertFalse(Path('/proc',str(pid)).exists())
+
 if __name__=='__main__':unittest.main()

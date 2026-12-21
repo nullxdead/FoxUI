@@ -1,4 +1,6 @@
-# FoxUI 3.5 · FoxOS Pad
+# FoxUI 3.6.1 · FoxOS Pad
+
+[Переход с 3.3.3 через GNOME и откат](docs/3.6.1.md) · Hardware validation pending.
 
 Touch-first Qt Quick and Wayland shell for Lenovo Tab M11 (TB330 series) on Ubuntu 24.04 ARM64. Developer preview.
 
@@ -8,19 +10,17 @@ Touch-first Qt Quick and Wayland shell for Lenovo Tab M11 (TB330 series) on Ubun
 
 Swipe up from the bottom to go home. Hold the navigation bar to take a screenshot. Swipe down from the left side of the status bar for notifications or from the right for quick settings. Hold an icon to pin or move it.
 
-FoxUI includes a shared Russian, Ukrainian and English keyboard, windowed PC mode, device settings, a gallery, file manager, calculator, clock, notes, terminal, music player and V4L2 camera interface. The browser uses [TeOS Browser](https://github.com/teemofoxters/TeOS-Browser). Telegram Desktop is installed separately. On first session startup FoxUI registers FoxBoot and Vesktop. If Vesktop is missing it tries a per-user Flatpak installation from Flathub. Install Flatpak and connect to the internet first. Opening Vesktop retries installation. Known old local shortcuts are backed up in ~/.local/state/foxui after Vesktop is detected. Rolling back UI files leaves installed applications, shortcuts and preferences in place.
+FoxUI includes a shared Russian, Ukrainian and English keyboard, windowed PC mode, device settings, a gallery, file manager, calculator, clock, notes, terminal, music player and V4L2 camera interface. The browser uses [TeOS Browser](https://github.com/teemofoxters/TeOS-Browser). Telegram Desktop is installed separately. On first session startup FoxUI registers FoxBoot and Vesktop. Opening Vesktop can install it per user from Flathub. Install Flatpak and connect to the internet first. Opening Vesktop retries installation. Known old local shortcuts are backed up in ~/.local/state/foxui after Vesktop is detected. Rolling back UI files leaves installed applications, shortcuts and preferences in place.
 
 FoxBoot selects the next session using /etc/foxos-safe on tablets configured as described in docs/autostart.md. It shows a modern touch-friendly selector with the current target, confirmation, and progress/error status. Confirm in foot with sudo in FoxUI or via pkexec in GNOME. Reboot manually. No automatic reboot or partition changes.
 
-Set an optional six-digit PIN in Устройства → Экран и блокировка. After a swipe, use the on-screen keypad. Five failed entries trigger a 30-second pause. Change or disable the PIN with the current code. Unlock sound uses pw-play, paplay or aplay. **This is a shell curtain, not an OS authentication boundary.** It does not use PAM or a Wayland session lock. Other sessions, compositor shortcuts, shell failure or access to the user account can bypass it. Rolling back to 3.1 disables PIN enforcement. The power key switches off the display while keeping the OS running. Deep suspend is disabled. Hardware support depends on the tablet kernel. The test kernel exposes no built-in V4L2 camera or usable accelerometer.
+Set an optional six-digit PIN in Устройства → Экран и блокировка. After a swipe, use the on-screen keypad. Five failed entries trigger a 30-second pause. Change or disable the PIN with the current code. Unlock sound uses pw-play, paplay or aplay. **This is a shell curtain, not an OS authentication boundary.** It does not use PAM or a Wayland session lock. Other sessions, compositor shortcuts, shell failure or access to the user account can bypass it. Rolling back to 3.1 disables PIN enforcement. A short power press locks the UI with the panel on. The direct session requests a sleep inhibitor. Hardware support depends on the tablet kernel. The test kernel exposes no built-in V4L2 camera or usable accelerometer.
 
 ### Physical keyboards
 
-For USB and paired Bluetooth keyboards, FoxUI detects connect/disconnect automatically (USB/Bluetooth evdev). Alt+Shift cycles EN → RU → UA (Sway XKB). Super opens launcher/home, Super+D returns home, Super+L locks, Super+F opens files. Alt+Tab switches apps, Alt+F4 closes active app. Media keys handle volume/mute/playback/brightness where supported.
+For USB and paired Bluetooth keyboards, FoxUI detects connect/disconnect automatically (USB/Bluetooth evdev). Alt+Shift cycles EN → RU → UA (Sway XKB). Super+Space opens launcher/home, Super+D returns home, Super+L locks, Super+F opens files. Alt+Tab switches apps, Alt+F4 closes active app. Media keys handle volume/mute/playback/brightness where supported.
 
 The on-screen keyboard hides when a physical keyboard is detected and returns when it disconnects. To keep both keyboards, turn off «Скрывать экранную при подключении» under Устройства → Экран и блокировка. Touchscreen input remains active.
-
-For the cleanest 3.3.3 → 3.5.0 migration, restart the FoxUI session once after install.
 
 ## Build on ARM64
 
@@ -41,11 +41,9 @@ This tree contains source and artwork for a prepared tablet. It does not include
 
 ## Updates
 
-On an existing compatible installation run `scripts/foxupdate --check` to read [version.json](version.json) from a pinned main commit. Use `--apply` to install a newer compatible UI or `--rollback` to restore the previous files.
+For 3.3.3 through 3.6.0 use the [offline migration and recovery guide](docs/3.6.1.md). Keep the external checkout for rollback. The old updater rejects this release to prevent partial installation.
 
-FoxUI 3.5 restarts FoxShell automatically after a successful update and restarts FoxUI background helpers (status bar, keyboard, home pill). If Sway config changes, the supervisor reloads Sway config. User applications are not closed. The device is not rebooted. Interrupted installations are recovered at startup and backups/rollback are preserved.
-
-**3.3.3 → 3.5.0 migration:** the 3.3.3 updater can install the 3.5.0 manifest (it uses the same allowed file list). New helpers include a version-watch and `foxdesk migrate` applies Sway reload/background helper restart after the update. For the cleanest migration from 3.3.3, restart the FoxUI session once after the update (`sudo systemctl restart fox-test.service` on a prepared tablet). Subsequent 3.5.x updates are fully automatic within the session.
+From 3.6.1 onward use `scripts/foxupdate --check`, `--apply`, `--list` or `--rollback VERSION`. One supervisor restarts FoxShell and its managed helpers after commit. Sway configuration changes take effect next session. System service templates are separate from user updates.
 
 The updater checks SHA-256, stages user-level files, saves a backup and runs an offscreen QML smoke test. Hashes are supplied by this repository and are not independent signatures. Runtime upgrades require a separate ARM64 build. Maintainers regenerate the manifest with `python3 tests/manifest.py` on the target build.
 

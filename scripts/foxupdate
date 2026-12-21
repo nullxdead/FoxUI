@@ -6,24 +6,18 @@ ROOT=Path(__file__).resolve().parents[1]
 STATE=Path.home()/'.local/state/foxui'
 REPO='nullxdead/FoxUI'
 ALLOWED=set("""
-shell/Main.qml apps/native.py apps/devices.py apps/teos.desktop
+scripts/foxcontrol scripts/foxvolume scripts/foxrotate scripts/foxdirect scripts/foxupdate compositor/sway.conf shell/Main.qml apps/native.py apps/devices.py apps/teos.desktop
 framework/keyboard.py framework/pill.py framework/control.py framework/status.py
 framework/volume.py framework/gesture.py framework/guard.py framework/motion.py
 scripts/foxfield scripts/foxguard scripts/foxkey scripts/foxlock scripts/foxlaunch
 scripts/foxstate scripts/foxwallpapers scripts/foxdesk scripts/foxkeyboard scripts/foxpill scripts/foxstatus
 icons/foxboot.svg icons/devices.svg compositor/direct.conf
 """.split())
-# 3.5+ may deliver additional icon assets; accept them when declared in manifest.
-MIGRATION_35=1
-ICON_PREFIX='icons/'
+SOURCE=ROOT
+SAFE=Path('/etc/foxos-safe')
 def allowed_name(name):
-    if name in ALLOWED or name in {'foxui-version','scripts/foxupdate','compositor/sway.conf'}:
-        return True
-    if name.startswith(ICON_PREFIX) and name.endswith('.svg') and '/' not in name[len(ICON_PREFIX):]:
-        return True
-    if name.startswith('icons/touch/') and name.endswith('.svg') and '/' not in name[len('icons/touch/'):]:
-        return True
-    return False
+    return name in ALLOWED or name in {'foxui-version','version.json'} or bool(
+        re.fullmatch(r'icons/(?:touch/)?[a-zA-Z0-9_-]+[.]svg',name))
 
 def digest(b):return hashlib.sha256(b).hexdigest()
 def get(url):
@@ -41,14 +35,19 @@ def atomic(p,b,mode=0o644):
     with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:
         f.write(b);f.flush();os.fsync(f.fileno());os.fchmod(f.fileno(),mode)
     os.replace(f.name,p)
+    sync_dir(p.parent)
+
+def sync_dir(directory):
+    fd=os.open(directory,os.O_DIRECTORY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
 def path(name):
     if not allowed_name(name):raise ValueError(name)
-    p=(ROOT/name).resolve()
-    if ROOT.resolve() not in p.parents and p!=ROOT.resolve():raise ValueError('Ссылка в пути '+name)
-    # prevent symlink escapes via existing parent
     target=ROOT/name
-    if target.is_symlink() or (target.parent.exists() and target.parent.is_symlink()):raise ValueError('Ссылка в пути '+name)
+    if target.resolve()!=target or target.is_symlink():raise ValueError('Ссылка в пути '+name)
     return target
+
 def backup(names):
     dest=Path(tempfile.mkdtemp(prefix='backup-',dir=STATE))
     meta={}
@@ -56,8 +55,10 @@ def backup(names):
         p=path(n)
         if not p.exists():meta[n]=None;continue
         data=p.read_bytes();meta[n]=[digest(data),p.stat().st_mode&0o777]
-        f=dest/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(data)
+        f=dest/n;f.parent.mkdir(parents=True,exist_ok=True);atomic(f,data)
     atomic(dest/'index.json',json.dumps(meta).encode())
+    atomic(dest/'version',local().encode())
+    sync_dir(STATE)
     return dest
 def restore(dest):
     meta=json.loads((dest/'index.json').read_text())
@@ -65,74 +66,167 @@ def restore(dest):
         path(n)
         if entry and digest((dest/n).read_bytes())!=entry[0]:raise ValueError('Повреждена копия')
     for n,entry in meta.items():
-        if entry:atomic(path(n),(dest/n).read_bytes(),entry[1])
+        if entry:
+            path(n).parent.mkdir(parents=True,exist_ok=True)
+            atomic(path(n),(dest/n).read_bytes(),entry[1])
         else:path(n).unlink(missing_ok=True)
 def smoke():
     with tempfile.TemporaryDirectory() as tmp:
         env=dict(os.environ,QT_QPA_PLATFORM='offscreen',QT_QUICK_BACKEND='software',XDG_CONFIG_HOME=tmp)
         env.pop('FOX_REQUIRE_GPU',None)
         sp.run([ROOT/'bin/foxshell','--test'],env=env,cwd=ROOT,timeout=12,check=True,stdout=sp.DEVNULL)
-def install(files,version):
-    for n,data in files.items():
-        path(n)
-        if n.endswith('.py') or data.startswith(b'#!/usr/bin/python3'):compile(data,n,'exec')
-        if data.startswith(b'#!/bin/bash'):sp.run(['bash','-n'],input=data,check=True)
-    dest=backup([*files,'foxui-version'])
-    atomic(STATE/'pending',dest.name.encode())
-    try:
-        for n,b in files.items():atomic(path(n),b,0o755 if n.startswith('scripts/') else 0o644)
-        smoke()
-        atomic(path('foxui-version'),(version+'\n').encode())
-        atomic(STATE/'previous',dest.name.encode())
-    except BaseException:
-        restore(dest)
-        (STATE/'pending').unlink()
-        raise
-    (STATE/'pending').unlink()
+def snapshots():
+    return sorted((p for p in STATE.glob('backup-*') if (p/'version').is_file()),
+                  key=lambda p:p.stat().st_mtime_ns,reverse=True)
+
+def blocked(version):
+    number(version)
+    return STATE/('blocked-'+version)
+
 def recover(marker):
     name=(STATE/marker).read_text()
     if not re.fullmatch('backup-[A-Za-z0-9_-]+',name):raise ValueError('Некорректный путь копии')
-    restore(STATE/name)
+    dest=STATE/name
+    if marker=='pending' and (dest/'target').exists():
+        blocked((dest/'target').read_text()).touch()
+    restore(dest)
     (STATE/marker).unlink()
+    sync_dir(STATE)
+
+def transaction(names,write,version=None):
+    dest=backup(sorted(set(names)-{'foxui-version'})+['foxui-version'])
+    if version:atomic(dest/'target',version.encode())
+    atomic(STATE/'pending',dest.name.encode())
+    try:
+        write()
+        atomic(STATE/'previous',dest.name.encode())
+    except BaseException:
+        recover('pending')
+        raise
+    (STATE/'pending').unlink()
+    sync_dir(STATE)
+
+def install(files,version):
+    number(version)
+    if blocked(version).exists():raise ValueError('Версия заблокирована после сбоя или отката')
+    for n,data in files.items():
+        path(n)
+        if data is None:continue
+        if n.endswith('.py') or data.startswith(b'#!/usr/bin/python3'):compile(data,n,'exec')
+        if data.startswith(b'#!/bin/bash'):sp.run(['bash','-n'],input=data,check=True)
+    def write():
+        for n,b in files.items():
+            p=path(n)
+            if b is None:
+                p.unlink(missing_ok=True)
+                if p.parent.exists():sync_dir(p.parent)
+            else:
+                p.parent.mkdir(parents=True,exist_ok=True)
+                atomic(p,b,0o755 if n.startswith('scripts/') else 0o644)
+                if p.read_bytes()!=b:raise ValueError(n)
+        smoke()
+        atomic(path('foxui-version'),(version+'\n').encode())
+    transaction(files,write,version)
+
+def rollback(which):
+    choices=snapshots()
+    if which=='previous':which=(STATE/'previous').read_text()
+    dest=next((d for d in choices if which in (d.name,(d/'version').read_text())),None)
+    if not dest:raise ValueError('Нет полной копии этой версии. См. --list')
+    before=local()
+    target=(dest/'version').read_text()
+    if number(target)<(3,6,1):require_offline()
+    names=json.loads((dest/'index.json').read_text())
+    def write():
+        restore(dest)
+        if local()!=target:raise ValueError('Неверная версия копии')
+        smoke()
+        if number(before)>number(target):blocked(before).touch()
+    transaction(names,write)
+
+def require_offline():
+    if not SAFE.is_file() or SAFE.is_symlink():
+        raise ValueError('Загрузите GNOME через /etc/foxos-safe')
+    for unit in ('fox-test','fox-boot','fox-watch'):
+        result=sp.run(['systemctl','is-active',unit],capture_output=True,text=True,timeout=5)
+        if result.stdout.strip() not in ('inactive','failed','unknown'):
+            raise ValueError('Проверьте состояние '+unit)
+    if sp.run(['pgrep','-u',str(os.getuid()),'-x','foxshell'],timeout=3).returncode!=1:
+        raise ValueError('Закройте FoxShell')
+
+def apply_manifest(raw,read):
+    m=json.loads(raw)
+    version=m['version']
+    number(version)
+    files=m['files']
+    extra=m.get('extra_files',{})
+    removed=set(m.get('removed',[]))
+    if (set(files)!=ALLOWED or not isinstance(extra,dict) or set(files)&set(extra)
+        or (set(files)|set(extra))&removed):
+        raise ValueError('Неполный или несовместимый манифест')
+    for n in set(extra)|removed:
+        if not n.startswith('icons/') or not allowed_name(n):raise ValueError(n)
+    if set(m['runtime'])!={'foxshell','foxim','foxidle','foxkeys'}:raise ValueError('Неизвестная сборка')
+    for n,sha in m['runtime'].items():
+        if digest((ROOT/'bin'/n).read_bytes())!=sha:raise ValueError('Требуется совместимая сборка ARM64')
+    if (ROOT/'icons/touch').is_symlink():raise ValueError('icons/touch')
+    data={'version.json':raw}
+    for n,sha in {**files,**extra}.items():
+        p=path(n)
+        b=p.read_bytes() if p.is_file() else b''
+        if digest(b)!=sha or not p.is_file():b=read(n)
+        if digest(b)!=sha:raise ValueError('SHA-256 не совпал для '+n)
+        data[n]=b
+    data.update(dict.fromkeys(removed))
+    install(data,version)
+
 def main():
+    global ROOT
+    import argparse
+    parser=argparse.ArgumentParser()
+    group=parser.add_mutually_exclusive_group()
+    for option in ('check','apply','recover','list','migrate'):
+        group.add_argument('--'+option,action='store_true')
+    group.add_argument('--rollback',nargs='?',const='previous')
+    parser.add_argument('--installed',action='store_true',help='target ~/FoxOS from a separate release checkout')
+    args=parser.parse_args()
     if os.getuid()==0:raise ValueError('Запускайте обновления от пользователя FoxOS')
+    if args.installed and not (args.list or args.recover or args.rollback):
+        parser.error('--installed requires --list / --recover / --rollback')
+    if args.migrate or args.installed:
+        ROOT=(Path.home()/'FoxOS').resolve(strict=True)
+        if ROOT==SOURCE:raise ValueError('Используйте отдельную копию релиза')
+        require_offline()
     STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
     lock=(STATE/'lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     if (STATE/'pending').exists():recover('pending')
-    if '--recover' in sys.argv:return
-    if '--rollback' in sys.argv:
-        recover('previous');print(json.dumps(dict(installed=local())));return
+    if args.recover:return
+    if args.list:
+        for d in snapshots():print((d/'version').read_text(),d.name)
+        return
+    if args.rollback:
+        rollback(args.rollback)
+        print(json.dumps(dict(installed=local())))
+        return
+    if args.migrate:
+        raw=(SOURCE/'version.json').read_bytes()
+        if local() not in ('3.3.3','3.5.0','3.5.1','3.6.0') or json.loads(raw)['version']!='3.6.1':
+            raise ValueError('Ожидается переход 3.3.3/3.5.x/3.6.0 → 3.6.1')
+        apply_manifest(raw,lambda n:(SOURCE/n).read_bytes())
+        print(json.dumps(dict(installed=local())))
+        return
     rev=json.loads(get('https://api.github.com/repos/'+REPO+'/commits/main'))['sha']
     if not re.fullmatch('[0-9a-f]{40}',rev):raise ValueError('Неизвестная ревизия')
     base='https://raw.githubusercontent.com/'+REPO+'/'+rev+'/'
-    m=json.loads(get(base+'version.json'))
-    version=m['version'];files=dict(m.get('files',{}))
-    # v2: extra_files may include icons/compositor/scripts outside old 3.3.3 allowlist.
-    extra=m.get('extra_files',{})
-    if not isinstance(extra,dict):extra={}
-    all_files=dict(files);all_files.update(extra)
-    if not all_files or not all(allowed_name(n) for n in all_files):raise ValueError('Неподдерживаемый состав обновления')
-    newer=number(version)>number(local())
-    if '--apply' in sys.argv and newer:
-        if set(m['runtime'])!={'foxshell','foxim','foxidle','foxkeys'}:raise ValueError('Неизвестная сборка')
-        for n,sha in m['runtime'].items():
-            if digest((ROOT/'bin'/n).read_bytes())!=sha:raise ValueError('Требуется совместимая сборка ARM64')
-        data={}
-        for n,sha in all_files.items():
-            p=path(n)
-            if p.exists() and digest(p.read_bytes())==sha:continue
-            b=get(base+n)
-            if digest(b)!=sha:raise ValueError('SHA-256 не совпал для '+n)
-            data[n]=b
-        install(data,version)
-        # Best-effort post-install: ask supervisor/migration to apply session-level changes.
-        try:
-            if (Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/'foxshell-watch.pid').exists():
-                sp.Popen([str(ROOT/'scripts/foxdesk'),'migrate'],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
-        except Exception:
-            pass
-    print(json.dumps(dict(installed=local(),available=version,newer=number(version)>number(local()),history=m.get('history',[]))))
+    raw=get(base+'version.json')
+    m=json.loads(raw)
+    version=m['version']
+    if args.apply and number(version)>number(local()):
+        if number(local())<(3,6,1):raise ValueError('Используйте --migrate из GNOME')
+        apply_manifest(raw,lambda n:get(base+n))
+    print(json.dumps(dict(installed=local(),available=version,newer=number(version)>number(local()),
+                          history=m.get('history',[]))))
 if __name__=='__main__':
     try:main()
     except Exception as e:sys.exit(str(e))

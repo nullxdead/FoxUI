@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1 — 2026-12-21
+- Remove recursive migration and duplicate helper launches. Bound retries and respect GNOME recovery.
+- Restore TB330FU display, pen mapping and startup components. Lock without DPMS power-off.
+- Add offline migration, verified snapshots, interrupted-write recovery and versioned rollback.
+- [Migration and hardware test checklist](docs/3.6.1.md). Hardware validation pending.
+
 ## 3.6.0 — 2026-04-10
 - Redesigned FoxUI shell home screen: cleaner layout, refined icon grid sizing/spacing/labels, portrait/landscape-friendly proportions, lighter animations.
 - Redesigned dock/navigation area with clearer touch targets and compact adaptive layout.

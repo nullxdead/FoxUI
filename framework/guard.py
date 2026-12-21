@@ -74,15 +74,11 @@ def notify(name,sig):
         n=int((run/('fox-'+name+'.pid')).read_text())
         if n>1 and ('/framework/'+name+'.py').encode() in Path('/proc/%d/cmdline'%n).read_bytes():os.kill(n,sig)
     except (OSError,ValueError):pass
-asleep=False
 start=None
 ready=0
 anim=0
 def notify_bar():
     sp.Popen(['swaymsg','-t','send_tick','foxguard'],stdout=sp.DEVNULL)
-def power(on):
-    try:return sp.call(['swaymsg','-q','output','DSI-1','power','on' if on else 'off'],timeout=3)==0
-    except (OSError,sp.SubprocessError):return False
 def chime():
     if (conf/'silent-unlock').exists():return
     def play():
@@ -117,7 +113,7 @@ def unlock():
 def request_unlock():
     if not pin.enabled():return unlock()
     def check(value):
-        if asleep or time.monotonic()<ready:return 'Введите PIN'
+        if time.monotonic()<ready:return 'Введите PIN'
         if pin.verify(value):return unlock()
         return 'Неверный PIN или пауза 30 с'
     pad.set_sensitive(True)
@@ -143,10 +139,10 @@ def fade(show):
             return False
         return True
     anim=GLib.timeout_add(16,step)
-def cover(dark):
-    global asleep,start,ready
+def cover():
+    global start,ready
     start=None;ready=time.monotonic()+.32
-    stamp.write_text('off' if dark else 'locked')
+    stamp.write_text('locked')
     notify_bar()
     for service in ('status','control'):notify(service,signal.SIGHUP)
     notify('keyboard',signal.SIGUSR2)
@@ -154,24 +150,11 @@ def cover(dark):
     stack.set_margin_bottom(0)
     stack.set_opacity(0)
     w.show_all();refresh();fade(True)
-    asleep=dark
-    if dark:
-        def blank():
-            global asleep
-            if asleep and not power(False):asleep=False;stamp.write_text('locked')
-            return False
-        GLib.timeout_add(120,blank)
-    else:power(True)
     return True
-def toggle():
-    return cover(not asleep)
 def hardware_key(_,event):
     if not stamp.exists():return False
     name=Gdk.keyval_name(event.keyval) or ''
     if name.startswith('XF86'):return False
-    if asleep:
-        cover(False)
-        return True
     if time.monotonic()<ready:return True
     if stack.get_visible_child()==pad:
         return send_pin(pad.get_children()[0],name)
@@ -186,7 +169,7 @@ w.connect('key-press-event',hardware_key)
 def gesture(_,ev):
     global start
     E=Gdk.EventType
-    if asleep or time.monotonic()<ready:start=None;return True
+    if time.monotonic()<ready:start=None;return True
     if ev.type in (E.TOUCH_BEGIN,E.BUTTON_PRESS):start=ev.get_coords()[-2:]
     elif ev.type==E.TOUCH_CANCEL:start=None
     elif ev.type in (E.TOUCH_END,E.BUTTON_RELEASE) and start:
@@ -204,20 +187,19 @@ def rearm():
     idle=sp.Popen([str(root/'bin/foxidle'),seconds],stdout=sp.PIPE)
     def wakeup(fd,cond):
         if not fd.readline():return False
-        if not asleep:cover(True)
+        if not stamp.exists():cover()
         return True
     GLib.io_add_watch(idle.stdout,GLib.IO_IN|GLib.IO_HUP,wakeup)
     return True
 def cleanup():
     if idle:idle.terminate()
-    if asleep:power(True)
     pid.unlink(missing_ok=True)
     Gtk.main_quit()
-GLib.unix_signal_add(0,signal.SIGUSR1,toggle)
-GLib.unix_signal_add(0,signal.SIGUSR2,lambda:cover(False))
+GLib.unix_signal_add(0,signal.SIGUSR1,cover)
+GLib.unix_signal_add(0,signal.SIGUSR2,cover)
 GLib.unix_signal_add(0,signal.SIGHUP,rearm)
 GLib.unix_signal_add(0,signal.SIGTERM,cleanup)
 GLib.timeout_add_seconds(2,refresh)
 rearm()
-if pin.enabled() or stamp.exists() or '--lock' in sys.argv:cover(False)
+if pin.enabled() or stamp.exists() or '--lock' in sys.argv:cover()
 Gtk.main()

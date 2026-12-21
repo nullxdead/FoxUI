@@ -178,7 +178,7 @@ def build(bar,body,box,fill,card,label,button,scroll,clear,message,render):
         option('keep-touch-keyboard','Скрывать экранную при подключении')
         dest=settings/'idle'
         selected=dest.read_text().strip() if dest.exists() else '300'
-        rows.add(label('Выключать экран при бездействии','heading'))
+        rows.add(label('Блокировать экран при бездействии','heading'))
         def save(t):
             dest.write_text(str(t))
             pid=int((Path(os.environ['XDG_RUNTIME_DIR'])/'fox-guard.pid').read_text())

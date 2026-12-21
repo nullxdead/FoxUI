@@ -15,6 +15,8 @@ healthy(){
   return 1
 }
 if [[ ${1:-} == --check ]]; then healthy; exit $?; fi
+[[ ! -e /etc/foxos-safe ]] || exit 1
+if systemctl is-active -q gdm; then exit 1; fi
 systemctl start fox-seat fox-power || exit 1
 for n in {1..40}; do [[ -S /run/seatd.sock && -e /dev/dri/renderD128 ]] && break; sleep .25; done
 systemctl start fox-test || exit 1
@@ -23,7 +25,7 @@ for n in {1..38}; do
     touch /run/fox-ready
     systemd-notify --ready --status="FoxShell on DSI-1, touch ready" || exit 1
     while sleep 12; do
-      healthy || { sleep 5; healthy || exit 1; }
+      healthy || { sleep 10; healthy || exit 1; }
     done
   fi
   sleep 1

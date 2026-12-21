@@ -2,8 +2,8 @@
 set -eu
 cd "$HOME/FoxOS"
 if [[ -f "$HOME/.local/state/foxui/pending" ]]; then scripts/foxupdate --recover; fi
-# Best-effort migration for 3.5 (safe, idempotent)
-scripts/foxdesk migrate >/tmp/foxui-migrate.log 2>&1 || true
+[[ ! -e /etc/foxos-safe && ! -e /run/fox-failed ]] || exit 1
+export FOX_DIRECT=1
 unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
 export PATH="$PWD/bin:$PWD/scripts:$PATH" XDG_RUNTIME_DIR=/run/user/$(id -u)
 export QT_QPA_PLATFORM=wayland QSG_RHI_BACKEND=opengl FOX_REQUIRE_GPU=1
@@ -11,4 +11,4 @@ export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=sway
 export LIBSEAT_BACKEND=seatd WLR_DRM_DEVICES=/dev/dri/card0
 export WLR_BACKENDS=${1:-drm,libinput}
 export WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128
-exec dbus-run-session -- sway -c "$PWD/compositor/direct.conf"
+exec systemd-inhibit --what=idle:sleep --mode=block --who=FoxUI --why=TB330FU-resume dbus-run-session -- sway -c "$PWD/compositor/direct.conf"

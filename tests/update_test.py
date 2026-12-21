@@ -12,6 +12,8 @@ class Update(unittest.TestCase):
             u.smoke=lambda:1/0
             with self.assertRaises(ZeroDivisionError):u.install({'framework/status.py':b'old=False'},'3.1.0')
             self.assertEqual(p.read_text(),'old=True')
+            with self.assertRaises(ValueError):u.install({'framework/status.py':b'old=False'},'3.1.0')
+            u.blocked('3.1.0').unlink()
             u.smoke=lambda:None
             u.install({'framework/status.py':b'old=False'},'3.1.0')
             self.assertEqual(u.local(),'3.1.0')

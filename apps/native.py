@@ -517,11 +517,6 @@ def updates():
                     watcher=int((Path(os.environ['XDG_RUNTIME_DIR'])/'foxshell-watch.pid').read_text())
                     active=b'foxdesk' in Path(f'/proc/{watcher}/cmdline').read_bytes()
                 except (OSError,ValueError,KeyError):active=False
-                # Ensure session-level migration (helpers/Sway reload) runs after update.
-                try:
-                    sp.Popen([str(ROOT/'scripts/foxdesk'),'migrate'],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
-                except Exception:
-                    pass
                 status.set_text('Готово. Оболочка и службы обновляются автоматически' if active else 'Готово. Перезапустите сеанс FoxUI')
                 if not active:history.add(label('Для применения фоновых служб перезапустите сеанс FoxUI.','sub'))
             else:status.set_text('Установлена актуальная версия')

@@ -3,6 +3,6 @@ set -u
 test ! -e /run/fox-ready || unlink /run/fox-ready
 if [[ $(systemctl is-system-running 2>/dev/null) == stopping ]]; then exit 0; fi
 touch /run/fox-failed
-systemctl stop fox-test fox-seat fox-power
+if [[ ${SERVICE_RESULT:-success} != success ]]; then touch /etc/foxos-safe; fi
+systemctl stop fox-test fox-seat fox-power || exit 1
 systemctl start --no-block gdm
-systemctl restart --no-block tb330fu-touchd

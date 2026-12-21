@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$HOME/FoxOS"
+[[ ! -e /etc/foxos-safe && ! -e /run/fox-failed && ! -e /etc/systemd/system/gdm.service.d/90-foxos.conf ]]
 [[ $(tty) == /dev/ttyGS0 && $(id -u) == 1000 ]]
 systemctl is-active --quiet gdm
 systemctl is-active --quiet tb330fu-ttyGS0
