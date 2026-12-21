@@ -512,7 +512,13 @@ def updates():
             elif result.get('newer'):
                 status.set_text('Доступна FoxUI '+result['available'])
                 fill(actions,button('Установить',lambda:update('--apply'),'accent'))
-            elif mode!='--check':status.set_text('Готово. Перезапустите FoxUI')
+            elif mode!='--check':
+                try:
+                    watcher=int((Path(os.environ['XDG_RUNTIME_DIR'])/'foxshell-watch.pid').read_text())
+                    active=b'foxdesk' in Path(f'/proc/{watcher}/cmdline').read_bytes()
+                except (OSError,ValueError,KeyError):active=False
+                status.set_text('Готово. Автоперезапуск оболочки' if active else 'Готово. Перезапустите сеанс FoxUI')
+                if active:history.add(label('Для обновления фоновых служб перезапустите сеанс.','sub'))
             else:status.set_text('Установлена актуальная версия')
             fill(actions,button('Проверить снова',lambda:update('--check')))
             if (HOME/'.local/state/foxui/previous').is_file():

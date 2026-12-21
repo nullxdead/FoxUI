@@ -1,6 +1,7 @@
 {
-  "version": "3.3.0",
+  "version": "3.3.1",
   "history": [
+    "3.3.1  ·  Автоперезапуск оболочки после обновления и сбоя. При первой установке перезапустите сеанс FoxUI.",
     "3.3.0  ·  PIN, анимация и звук разблокировки. Встроенный FoxBoot, автоустановка Vesktop с Vencord и новые ярлыки.",
     "3.1.0  ·  Единая клавиатура, фиксированная навигация, свайп для разблокировки, FoxBoot и управление устройствами.",
     "3.0  ·  Предварительная сборка FoxUI для FoxOS Pad."
@@ -13,9 +14,9 @@
   },
   "files": {
     "apps/devices.py": "44dc68f854e36d4add89bec5b94348e758116693a8b5b2d18425daa65f2cbc41",
-    "apps/native.py": "4498db2e16a6c50c4dbb65bd2d1bcd7bfb8e9de25f7f31182f4c7b036418f0a3",
+    "apps/native.py": "682d98f6f79af0604d7bee9f922b9a77c241a55da9f9b83eb47f045170758d8a",
     "apps/teos.desktop": "1bc5fe6d4f5c1dcf2bbd70905a95bf7bb51b2604889838516af4ba3c6dcb2a09",
-    "compositor/direct.conf": "44571803286793e5a523667b148f9fa259804349f3cf172fb79feb92e592fb88",
+    "compositor/direct.conf": "ff12536a65a76ef7627eacb3eb2e8d2174e91abd96876a6c8a0e344919de1924",
     "framework/control.py": "2acf5e2821669b0345ac7e2aa17636489417ca7f1b196bf854244ff5672a50ee",
     "framework/gesture.py": "e0ac9669dbd16560b95e7f82aae39ab33fd6f07df6f85749228338a1d73ab078",
     "framework/guard.py": "895cca716b90c45fe24fd6eac4877b806a3bbf654360130962de285827e78a40",
@@ -26,7 +27,7 @@
     "framework/volume.py": "5430aaa270dd2bcf9caaf808e9d336ffdbb667ecc8ed14b56626ca15d23cdb3e",
     "icons/devices.svg": "019cded3990671c2afd199fedbe41a1a30e82eee1b0dcae02808c4800192300c",
     "icons/foxboot.svg": "387da5c7e1afb4e4fc6997ca7cb3ceab8746ecf0ca8624bbd29cfdf30b933e37",
-    "scripts/foxdesk": "33cf9f91e3343bdde6edf27ad8dfe85b82cf6da012e47a0210aea6a6c0fc363d",
+    "scripts/foxdesk": "db485c8fd2f50db2d91899444b5ce7ead71189defeed7f3dbeed9be6e8714ad5",
     "scripts/foxfield": "e7152a12f6de8f0616d99a6280d99d2edd4260e997b7a5604a5cc5fae48a74ac",
     "scripts/foxguard": "9d1deaf24aa6529901992041fb3a7c219644bc98c2b17cd719490369c7756e0e",
     "scripts/foxkey": "3ff57548f62b00d01d177539d25c5da4f515c814e9e09389aabfe8b40f553087",
